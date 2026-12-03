@@ -1,5 +1,5 @@
-import { Node, DocumentNode } from "./Ast";
-import { trimSpace } from "./strings";
+import { Node, DocumentNode } from "./Ast.js";
+import { trimSpace } from "./strings.js";
 
 // Configurable rendering options
 export interface RenderOptions {

@@ -1,5 +1,5 @@
-import { Lexer } from "./Lexer";
-import { Token, TokenType } from "./Token";
+import { Lexer } from "./Lexer.js";
+import { Token, TokenType } from "./Token.js";
 import {
     MarkdownNode,
     HeaderNode,
@@ -31,7 +31,7 @@ import {
     SuperscriptNode,
     SubscriptNode,
     TextNode
-} from "./Ast";
+} from "./Ast.js";
 
 // An unparenthesized ^ or ~ operand: an optional sign, then a number or a run
 // of letters and digits.

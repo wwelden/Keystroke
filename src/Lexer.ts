@@ -1,4 +1,4 @@
-import { Token, TokenType } from "./Token";
+import { Token, TokenType } from "./Token.js";
 
 // 1-9 digits and a dot, then a space, tab, or end of line.
 const ORDERED_MARKER = /\d{1,9}\.(?=[ \t\r\n]|$)/y;

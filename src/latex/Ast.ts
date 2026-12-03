@@ -2,7 +2,7 @@
 // Ported from the Go package keystroke/latek/ast. Each node knows how to
 // render itself to HTML.
 
-import { TokenType } from './Token';
+import { TokenType } from './Token.js';
 
 /** Options that change how nodes render to HTML. */
 export interface RenderContext {

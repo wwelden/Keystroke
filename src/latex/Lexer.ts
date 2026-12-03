@@ -4,7 +4,7 @@
 // the two are identical. See README notes in the port report for the
 // (intentional) difference on non-ASCII input.
 
-import { Token, TokenType, newToken, newTokenWithValue } from './Token';
+import { Token, TokenType, newToken, newTokenWithValue } from './Token.js';
 
 const EOF_CHAR = '\0';
 

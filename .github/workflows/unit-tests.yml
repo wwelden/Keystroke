@@ -32,5 +32,18 @@ jobs:
         # Bun imports the committed package-lock.json automatically.
         run: bun install --frozen-lockfile
 
+      - name: Typecheck and build the library
+        run: bun run build
+
+      - name: Check that the committed dist/ matches the source
+        # GitHub installs (bun add github:wwelden/Keystroke#<tag>) use the
+        # committed dist/ as-is, so it must be rebuilt whenever src/ changes.
+        run: |
+          if [ -n "$(git status --porcelain -- dist)" ]; then
+            echo "::error::dist/ is out of date. Run 'bun run build' and commit the result."
+            git status --porcelain -- dist
+            exit 1
+          fi
+
       - name: Run all Jest suites
         run: bun run test --ci --runInBand
