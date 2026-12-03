@@ -1,15 +1,15 @@
-import { Lexer } from "./Lexer";
-import { Parser } from "./Parser";
-import { Renderer, RenderOptions } from "./Renderer";
-import { DocumentNode } from "./Ast";
+import { Lexer } from "./Lexer.js";
+import { Parser } from "./Parser.js";
+import { Renderer, RenderOptions } from "./Renderer.js";
+import { DocumentNode } from "./Ast.js";
 
-export { Lexer } from "./Lexer";
-export { Parser } from "./Parser";
-export { Renderer } from "./Renderer";
-export type { RenderOptions } from "./Renderer";
-export { Token, TokenType, newToken, newTokenWithAttributes } from "./Token";
-export type { Attributes } from "./Token";
-export * from "./Ast";
+export { Lexer } from "./Lexer.js";
+export { Parser } from "./Parser.js";
+export { Renderer } from "./Renderer.js";
+export type { RenderOptions } from "./Renderer.js";
+export { Token, TokenType, newToken, newTokenWithAttributes } from "./Token.js";
+export type { Attributes } from "./Token.js";
+export * from "./Ast.js";
 
 export interface ParseResult {
     document: DocumentNode;

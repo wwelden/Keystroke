@@ -1,11 +1,48 @@
 {
   "name": "keystroke",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A markdown parser and compiler written in typescript",
-  "main": "index.js",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "html": [
+        "./dist/html/index.d.ts"
+      ],
+      "latex": [
+        "./dist/latex/index.d.ts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./html": {
+      "types": "./dist/html/index.d.ts",
+      "default": "./dist/html/index.js"
+    },
+    "./latex": {
+      "types": "./dist/latex/index.d.ts",
+      "default": "./dist/latex/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "keystroke": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
   "scripts": {
     "test": "jest",
-    "build:web": "bun build src/web.ts --outfile public/js/keystroke.js --target browser --format iife --minify"
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/bin.js",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "build:web": "bun build src/web.ts --outfile public/js/keystroke.js --target browser --format iife --minify",
+    "prepublishOnly": "bun run build"
   },
   "repository": {
     "type": "git",

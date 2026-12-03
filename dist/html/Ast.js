@@ -1,0 +1,411 @@
+import { TokenType } from "./Token.js";
+import { trimSpace } from "./strings.js";
+// Base class for all HTML nodes
+export class HTMLNode {
+    constructor(init = {}) {
+        this.type = init.type ?? '';
+        this.tagName = init.tagName ?? '';
+        this.content = init.content ?? '';
+        this.attributes = init.attributes ?? {};
+        this.children = init.children ?? [];
+    }
+    tokenLiteral() {
+        return this.content;
+    }
+    toString() {
+        return this.content;
+    }
+    renderLaTeX() {
+        switch (this.type) {
+            case TokenType.H1:
+                return "\\section{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.H2:
+                return "\\subsection{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.H3:
+                return "\\subsubsection{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.H4:
+                return "\\paragraph{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.H5:
+            case TokenType.H6:
+                return "\\subparagraph{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.P:
+                return "\n" + this.renderChildrenLaTeX() + "\n";
+            case TokenType.B:
+            case TokenType.STRONG:
+                return "\\textbf{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.I:
+            case TokenType.EM:
+                return "\\textit{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.U:
+                return "\\underline{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.S:
+                return "\\sout{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.SUP:
+                return "\\textsuperscript{" + this.renderChildrenLaTeX() + "}";
+            case TokenType.SUB:
+                return "\\textsubscript{" + this.renderChildrenLaTeX() + "}";
+            default:
+                return this.content;
+        }
+    }
+    // Children win; a node built with text and no children renders that text
+    renderChildrenLaTeX() {
+        if (this.children.length === 0) {
+            return escapeLaTeX(this.content);
+        }
+        return this.children.map(child => child.renderLaTeX()).join("");
+    }
+}
+// Root HTML document
+export class DocumentNode extends HTMLNode {
+    constructor(children = []) {
+        super({ type: TokenType.DOCUMENT, tagName: "document", children });
+    }
+    renderLaTeX() {
+        let result = "";
+        result += "\\documentclass{article}\n";
+        result += "\\usepackage[utf8]{inputenc}\n";
+        result += "\\usepackage{ulem}\n"; // for strikethrough
+        result += "\\usepackage{hyperref}\n"; // for links
+        result += "\\usepackage{listings}\n"; // for code blocks
+        result += "\\usepackage{booktabs}\n"; // for tables
+        result += "\\usepackage{array}\n"; // for tables
+        result += "\\begin{document}\n\n";
+        for (const child of this.children) {
+            result += child.renderLaTeX();
+            result += "\n";
+        }
+        result += "\\end{document}";
+        return result;
+    }
+}
+const headerTypes = {
+    1: TokenType.H1,
+    2: TokenType.H2,
+    3: TokenType.H3,
+    4: TokenType.H4,
+    5: TokenType.H5,
+    6: TokenType.H6,
+};
+// H1-H6 tags
+export class HeaderNode extends HTMLNode {
+    constructor(level, content = "", attributes = {}) {
+        super({
+            type: headerTypes[level] ?? '',
+            tagName: "h" + String.fromCharCode(48 + level),
+            content,
+            attributes,
+        });
+        this.level = level;
+    }
+    renderLaTeX() {
+        switch (this.level) {
+            case 1:
+                return "\\section{" + this.renderChildrenLaTeX() + "}";
+            case 2:
+                return "\\subsection{" + this.renderChildrenLaTeX() + "}";
+            case 3:
+                return "\\subsubsection{" + this.renderChildrenLaTeX() + "}";
+            case 4:
+                return "\\paragraph{" + this.renderChildrenLaTeX() + "}";
+            case 5:
+            case 6:
+                return "\\subparagraph{" + this.renderChildrenLaTeX() + "}";
+            default:
+                return this.renderChildrenLaTeX();
+        }
+    }
+}
+// P tags
+export class ParagraphNode extends HTMLNode {
+    constructor(content = "", attributes = {}) {
+        super({ type: TokenType.P, tagName: "p", content, attributes });
+    }
+    renderLaTeX() {
+        const content = this.renderChildrenLaTeX();
+        if (trimSpace(content) === "") {
+            return "";
+        }
+        return "\n" + content + "\n";
+    }
+}
+// Plain text content
+export class TextNode extends HTMLNode {
+    constructor(text) {
+        super({ type: TokenType.TEXT, tagName: "text", content: text });
+        this.text = text;
+    }
+    renderLaTeX() {
+        return escapeLaTeX(this.text);
+    }
+}
+// Escape special LaTeX characters.
+// Order matters: backslash first to avoid double-escaping.
+function escapeLaTeX(text) {
+    return text
+        .split("\\").join("\\textbackslash ")
+        .split("{").join("\\{")
+        .split("}").join("\\}")
+        .split("$").join("\\$")
+        .split("&").join("\\&")
+        .split("%").join("\\%")
+        .split("#").join("\\#")
+        .split("^").join("\\textasciicircum ")
+        .split("_").join("\\_")
+        .split("~").join("\\textasciitilde ");
+}
+function formattingTokenType(formatType) {
+    switch (formatType.toLowerCase()) {
+        case "b":
+        case "strong":
+            return TokenType.STRONG;
+        case "i":
+        case "em":
+            return TokenType.EM;
+        case "u":
+            return TokenType.U;
+        case "s":
+            return TokenType.S;
+        case "sup":
+            return TokenType.SUP;
+        case "sub":
+            return TokenType.SUB;
+        default:
+            return TokenType.SPAN; // default fallback
+    }
+}
+// Text formatting tags (b/strong, i/em, u, s, sup, sub)
+export class FormattingNode extends HTMLNode {
+    constructor(formatType, content = "", attributes = {}) {
+        super({ type: formattingTokenType(formatType), tagName: formatType, content, attributes });
+        this.formatType = formatType;
+    }
+    renderLaTeX() {
+        const content = this.renderChildrenLaTeX();
+        switch (this.formatType.toLowerCase()) {
+            case "b":
+            case "strong":
+                return "\\textbf{" + content + "}";
+            case "i":
+            case "em":
+                return "\\textit{" + content + "}";
+            case "u":
+                return "\\underline{" + content + "}";
+            case "s":
+                return "\\sout{" + content + "}";
+            case "sup":
+                return "\\textsuperscript{" + content + "}";
+            case "sub":
+                return "\\textsubscript{" + content + "}";
+            default:
+                return content;
+        }
+    }
+}
+// UL and OL tags
+export class ListNode extends HTMLNode {
+    constructor(ordered, attributes = {}) {
+        super({
+            type: ordered ? TokenType.OL : TokenType.UL,
+            tagName: ordered ? "ol" : "ul",
+            attributes,
+        });
+        this.items = [];
+        this.ordered = ordered;
+    }
+    renderLaTeX() {
+        const env = this.ordered ? "enumerate" : "itemize";
+        let result = "\\begin{" + env + "}\n";
+        for (const child of this.children) {
+            result += child.renderLaTeX();
+        }
+        result += "\\end{" + env + "}\n";
+        return result;
+    }
+}
+// LI tags
+export class ListItemNode extends HTMLNode {
+    constructor(content = "", attributes = {}) {
+        super({ type: TokenType.LI, tagName: "li", content, attributes });
+    }
+    renderLaTeX() {
+        return "\\item " + this.renderChildrenLaTeX() + "\n";
+    }
+}
+// A tags
+export class LinkNode extends HTMLNode {
+    constructor(url, text = "", attributes = {}) {
+        super({ type: TokenType.A, tagName: "a", content: text, attributes });
+        this.url = url;
+        this.text = text;
+    }
+    renderLaTeX() {
+        let text = this.renderChildrenLaTeX();
+        if (text === "") {
+            text = this.text;
+        }
+        return "\\href{" + this.url + "}{" + text + "}";
+    }
+}
+// CODE tags
+export class CodeNode extends HTMLNode {
+    constructor(content = "", language = "", attributes = {}) {
+        super({ type: TokenType.CODE, tagName: "code", content, attributes });
+        this.language = language;
+    }
+    renderLaTeX() {
+        return "\\texttt{" + this.renderChildrenLaTeX() + "}";
+    }
+}
+// PRE tags (code blocks)
+export class PreNode extends HTMLNode {
+    constructor(content = "", language = "", attributes = {}) {
+        super({ type: TokenType.PRE, tagName: "pre", content, attributes });
+        this.language = language;
+    }
+    renderLaTeX() {
+        // lstlisting prints its body verbatim, so it gets the plain text of the
+        // descendants: LaTeX markup or escapes would show up as literal code
+        let code = verbatimText(this);
+        const options = [];
+        if (this.language !== "") {
+            options.push("language=" + this.language);
+        }
+        // The listing ends at the first \end{lstlisting} in its body, so a
+        // terminator in the code has its backslash typeset through an escape
+        // to LaTeX, whose opening delimiter does not appear in the code
+        if (code.includes(LISTING_END)) {
+            let open = "(*@";
+            while (code.includes(open)) {
+                open += "@";
+            }
+            const close = "@*)";
+            options.push("escapeinside={" + open + "}{" + close + "}");
+            code = code.split(LISTING_END).join(open + "\\textbackslash{}" + close + LISTING_END.slice(1));
+        }
+        let result = "\\begin{lstlisting}";
+        if (options.length > 0) {
+            result += "[" + options.join(",") + "]";
+        }
+        result += "\n" + code + "\n" + LISTING_END + "\n";
+        return result;
+    }
+}
+const LISTING_END = "\\end{lstlisting}";
+// The text a node displays, without LaTeX markup or escaping
+function verbatimText(node) {
+    if (node instanceof TextNode) {
+        return node.text;
+    }
+    if (node instanceof BreakNode) {
+        return "\n";
+    }
+    if (node instanceof HTMLNode) {
+        // A node built without children shows its own text (as LinkNode does)
+        if (node.children.length === 0) {
+            return node.content;
+        }
+        return node.children.map(verbatimText).join("");
+    }
+    return node.toString();
+}
+// BLOCKQUOTE tags
+export class BlockquoteNode extends HTMLNode {
+    constructor(content = "", attributes = {}) {
+        super({ type: TokenType.BLOCKQUOTE, tagName: "blockquote", content, attributes });
+    }
+    renderLaTeX() {
+        return "\\begin{quote}\n" + this.renderChildrenLaTeX() + "\n\\end{quote}\n";
+    }
+}
+// TABLE tags
+export class TableNode extends HTMLNode {
+    constructor(attributes = {}) {
+        super({ type: TokenType.TABLE, tagName: "table", attributes });
+        this.rows = [];
+    }
+    renderLaTeX() {
+        // Content that is not a row or cell (a <caption>, stray text) can't go
+        // inside the tabular, so it goes above it, as browsers render it
+        let result = this.strayContent().map(node => node.renderLaTeX()).join("\n");
+        if (result !== "") {
+            result += "\n";
+        }
+        if (this.rows.length === 0) {
+            return result;
+        }
+        // One column per cell of the widest row
+        const colCount = this.rows.reduce((max, row) => Math.max(max, row.cells.length), 0);
+        result += "\\begin{tabular}{" + "l".repeat(colCount) + "}\n";
+        result += "\\toprule\n";
+        this.rows.forEach((row, i) => {
+            result += row.renderLaTeX();
+            if (i === 0) {
+                result += "\\midrule\n";
+            }
+        });
+        result += "\\bottomrule\n";
+        result += "\\end{tabular}\n";
+        return result;
+    }
+    // Non-row children of the table and non-cell children of its rows, in order
+    strayContent() {
+        const stray = [];
+        for (const child of this.children) {
+            if (child instanceof TableRowNode) {
+                stray.push(...child.children.filter(node => !(node instanceof TableCellNode)));
+            }
+            else {
+                stray.push(child);
+            }
+        }
+        return stray;
+    }
+}
+// TR tags
+export class TableRowNode extends HTMLNode {
+    constructor(attributes = {}) {
+        super({ type: TokenType.TR, tagName: "tr", attributes });
+        this.cells = [];
+    }
+    renderLaTeX() {
+        return this.cells.map(cell => cell.renderLaTeX()).join(" & ") + " \\\\\n";
+    }
+}
+// TD and TH tags
+export class TableCellNode extends HTMLNode {
+    constructor(content = "", isHeader = false, attributes = {}) {
+        super({
+            type: isHeader ? TokenType.TH : TokenType.TD,
+            tagName: isHeader ? "th" : "td",
+            content,
+            attributes,
+        });
+        this.isHeader = isHeader;
+    }
+    renderLaTeX() {
+        const content = this.renderChildrenLaTeX();
+        if (this.isHeader) {
+            return "\\textbf{" + content + "}";
+        }
+        return content;
+    }
+}
+// BR tags
+export class BreakNode extends HTMLNode {
+    constructor() {
+        super({ type: TokenType.BR, tagName: "br" });
+    }
+    renderLaTeX() {
+        return "\\\\\n";
+    }
+}
+// HR tags
+export class HorizontalRuleNode extends HTMLNode {
+    constructor(attributes = {}) {
+        super({ type: TokenType.HR, tagName: "hr", attributes });
+    }
+    renderLaTeX() {
+        return "\\hrule\n";
+    }
+}

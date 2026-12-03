@@ -26,13 +26,100 @@ A markdown parser and compiler written in TypeScript
 - **Math**: `$x^2 + y~1$` with superscript and subscript
 - **Horizontal Rules**: `---`
 
-## Usage
+## Installing
 
-- Run tests with `bun run test`
-- Compile a Markdown file to HTML with `bun src/index.ts <path>` (the path is relative to
-  your current directory; with no path it compiles `tests/test-files/file1.md`). The
-  HTML is written to `output/<name>.html` in this repository.
-- Build the browser playground with `bun run build:web` (outputs `public/js/keystroke.js`)
+Keystroke is not on npm yet. Install a tagged release straight from GitHub:
+
+```bash
+bun add github:wwelden/Keystroke#v1.1.0
+```
+
+Pin a tag (not a branch) so installs are reproducible. The package name is
+`keystroke`, so imports use `keystroke`, `keystroke/html` and `keystroke/latex`.
+The built JavaScript and type declarations are committed in `dist/`, so a GitHub
+install needs no build step and no `trustedDependencies` entry.
+
+The package is ESM-only, has no runtime dependencies, and the core entry uses no
+Node built-ins, so the same import works on the server, in the browser, and in
+both Server and Client Components in Next.js (no `transpilePackages` needed).
+Use `import`; `require('keystroke')` from CommonJS needs Node 20.19+ or 22.12+.
+
+## Library usage
+
+```ts
+import { compile, parse, render, tokenize } from 'keystroke';
+
+compile('# Hello **world**');
+// '<h1>Hello <b>world</b></h1>\n'
+
+// Or in two steps, keeping the AST around:
+const ast = parse('- [x] done');  // DocumentNode
+const html = render(ast);
+```
+
+| Export | Description |
+| --- | --- |
+| `compile(markdown)` | Markdown to HTML. Same as `render(parse(markdown))`. |
+| `parse(markdown)` | Markdown to an AST rooted at a `DocumentNode`. |
+| `render(node)` | Renders an AST node (usually the `DocumentNode`) to HTML. |
+| `tokenize(markdown)` | The lexer's token stream, ending with one `EOF` token. |
+| `Lexer`, `Parser`, `Renderer` | The pipeline classes, for custom wiring. |
+| `Token`, `TokenType` | Lexer tokens. Every AST node's `type` is a `TokenType`. |
+| `DocumentNode`, `Header1Node`, `BoldNode`, `LinkNode`, ... | AST node classes (all of `src/Ast.ts`), for `instanceof` checks. |
+| `compileMarkdown` | Deprecated alias of `compile`. |
+
+> **Security:** the renderer does not sanitize its input yet. Raw HTML in the
+> text, `javascript:` URLs and quotes in link targets pass through to the output.
+> Only render Markdown you trust, or sanitize the HTML (for example with
+> DOMPurify) before inserting it into a page.
+
+### In a Next.js Client Component
+
+```tsx
+'use client';
+import { useMemo, useState } from 'react';
+import { compile } from 'keystroke';
+
+export function Preview() {
+  const [markdown, setMarkdown] = useState('# Hello');
+  const html = useMemo(() => compile(markdown), [markdown]);
+  return (
+    <>
+      <textarea value={markdown} onChange={e => setMarkdown(e.target.value)} />
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+    </>
+  );
+}
+```
+
+In a Server Component or route handler, call `compile` the same way.
+
+### HTML to LaTeX and LaTeX to HTML
+
+The converters are separate entry points, so the core Markdown bundle doesn't
+include them:
+
+```ts
+import { htmlToLatex, htmlToLatexBodyOnly } from 'keystroke/html';
+import { latexToHtml, latexToHtmlBodyOnly } from 'keystroke/latex';
+
+htmlToLatexBodyOnly('<p><b>bold</b></p>');  // '\\textbf{bold}'
+latexToHtmlBodyOnly('\\textbf{bold}');      // '<strong>bold</strong>'
+```
+
+See [`src/html/README.md`](src/html/README.md) for the HTML to LaTeX options.
+
+## Command line
+
+```bash
+keystroke <file.md> [output-dir]      # once installed
+bun src/bin.ts <file.md> [output-dir] # from this repository
+```
+
+The paths are relative to your current directory. `keystroke --help` prints usage. The HTML is written to
+`<output-dir>/<name>.html`, or `output/<name>.html` in the current directory when
+no output directory is given. For example, `bun src/bin.ts tests/test-files/file1.md`
+from the repository root writes `output/file1.html`.
 
 ## Testing
 
@@ -44,6 +131,8 @@ To reproduce CI locally, use Node.js 24 and Bun 1.3.13:
 
 ```bash
 bun install --frozen-lockfile
+bun run build                  # typecheck and rebuild dist/
+git status --porcelain -- dist # must be empty: CI fails on a stale dist/
 bun run test --ci --runInBand
 ```
 
@@ -53,7 +142,8 @@ in sync with `package.json` when changing dependencies (for example, with
 continues to use `package-lock.json`; this project does not maintain `bun.lock`.
 
 The [unit test workflow](.github/workflows/unit-tests.yml) runs on every push and
-pull request. It installs locked dependencies, then runs every
+pull request. It installs locked dependencies, rebuilds `dist/` and fails if the
+committed copy differs, then runs every
 `tests/**/*.test.ts` suite through Jest.
 Install errors or failing tests fail the job. `--ci` prevents interactive behavior
 and automatic snapshot updates; `--runInBand` runs suites serially.
@@ -67,6 +157,18 @@ The parser follows a traditional compiler architecture:
 3. **AST** (`src/Ast.ts`): Node types representing markdown elements
 4. **Renderer** (`src/Renderer.ts`): Converts AST to HTML output
 
+Entry points:
+
+- `src/index.ts`: the library (`keystroke`). It must not import Node built-ins
+  such as `fs` or `path`; `tests/library.test.ts` checks this.
+- `src/html/index.ts` and `src/latex/index.ts`: the `keystroke/html` and
+  `keystroke/latex` converters.
+- `src/cli.ts` and `src/bin.ts`: the command-line tool (Node only).
+- `src/web.ts`: the playground bundle (`public/js/keystroke.js`).
+
+Relative imports in `src/` end in `.js` (for example `./Lexer.js`) so the emitted
+ES modules run in Node; TypeScript, Bun and Jest map them to the `.ts` sources.
+
 ## Development
 
 ```bash
@@ -76,9 +178,23 @@ bun install --frozen-lockfile
 # Run tests
 bun run test
 
-# Compile a Markdown file to output/<name>.html
-bun src/index.ts path/to/notes.md
+# Typecheck and build the library to dist/
+bun run build
 
-# Compile TypeScript
-npx tsc
+# Build the browser playground (public/js/keystroke.js)
+bun run build:web
+
+# Compile a Markdown file to output/<name>.html
+bun src/bin.ts path/to/notes.md
 ```
+
+`dist/` is committed so GitHub installs work without running a build. Run
+`bun run build` and commit `dist/` together with any change to `src/`; CI fails
+when the committed `dist/` doesn't match a fresh build.
+
+## Releasing
+
+1. Bump `version` in `package.json` (and `package-lock.json`, for example with
+   `npm install --package-lock-only`), run `bun run build`, and merge to `main`.
+2. Tag the merge commit, for example `git tag v1.1.0 && git push origin v1.1.0`.
+3. Consumers update with `bun add github:wwelden/Keystroke#v1.1.0`.

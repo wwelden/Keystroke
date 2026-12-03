@@ -1,5 +1,5 @@
-import { Token, TokenType, newToken } from "./Token";
-import { trimSpace } from "./strings";
+import { Token, TokenType, newToken } from "./Token.js";
+import { trimSpace } from "./strings.js";
 
 const EOF_CHAR = '\0';
 

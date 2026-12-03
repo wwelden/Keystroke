@@ -1,0 +1,21 @@
+{
+  // Emits the published library to dist/: per-file ES modules plus .d.ts files.
+  // Run with `bun run build`. dist/ is committed so GitHub installs work without
+  // a build step (see README, "Installing").
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020"],
+    "types": ["node"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "sourceMap": false,
+    "newLine": "lf"
+  },
+  "include": ["src/**/*.ts"],
+  // The playground bundle is built separately by `build:web`.
+  "exclude": ["src/web.ts"]
+}

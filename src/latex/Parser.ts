@@ -1,8 +1,8 @@
 // LaTeX parser. Ported from the Go package keystroke/latek/parser.
 // Builds a DocumentNode from the token stream produced by the Lexer.
 
-import { Lexer } from './Lexer';
-import { Token, TokenType, newToken } from './Token';
+import { Lexer } from './Lexer.js';
+import { Token, TokenType, newToken } from './Token.js';
 import {
     Node,
     DocumentNode,
@@ -16,7 +16,7 @@ import {
     TableCellNode,
     MathNode,
     CommentNode,
-} from './Ast';
+} from './Ast.js';
 
 /** Commands parsed as child nodes when nested inside formatting commands. */
 const NESTED_COMMANDS: ReadonlySet<TokenType> = new Set([

@@ -1,4 +1,4 @@
-import { Token, TokenType } from "./Token";
+import { Token, TokenType } from "./Token.js";
 
 export abstract class MarkdownNode {
 	constructor(public type: TokenType, public value: string) { }

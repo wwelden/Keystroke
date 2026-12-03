@@ -1,5 +1,5 @@
-import { Attributes, TokenType } from "./Token";
-import { trimSpace } from "./strings";
+import { Attributes, TokenType } from "./Token.js";
+import { trimSpace } from "./strings.js";
 
 // Base interface for all HTML AST nodes
 export interface Node {

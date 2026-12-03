@@ -1,6 +1,6 @@
 // HTML renderer for the LaTeX AST. Ported from the Go package keystroke/latek/render.
 
-import { Node, DocumentNode, RenderContext, htmlEscape } from './Ast';
+import { Node, DocumentNode, RenderContext, htmlEscape } from './Ast.js';
 
 /** Configurable rendering options. Omitted fields behave like Go zero values. */
 export interface RenderOptions {

@@ -1,5 +1,5 @@
-import { Lexer, decodeHTMLEntities } from "./Lexer";
-import { Token, TokenType, newToken } from "./Token";
+import { Lexer, decodeHTMLEntities } from "./Lexer.js";
+import { Token, TokenType, newToken } from "./Token.js";
 import {
     Node,
     DocumentNode,
@@ -18,7 +18,7 @@ import {
     BreakNode,
     HorizontalRuleNode,
     TextNode,
-} from "./Ast";
+} from "./Ast.js";
 
 // HTML collapses runs of these into one space (U+00A0 &nbsp; is not one of them)
 const HTML_WHITESPACE = /[ \t\n\r\f]+/g;

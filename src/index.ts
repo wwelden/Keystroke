@@ -1,52 +1,49 @@
-import { Lexer } from './Lexer';
-import { Parser } from './Parser';
-import { Renderer } from './Renderer';
-import * as fs from 'fs';
-import * as path from 'path';
+// Public library entry point: Markdown -> HTML.
+//
+// This module (and everything it imports) must stay free of Node built-ins
+// such as `fs` and `path` so it can be bundled for the browser. The file-based
+// CLI lives in `cli.ts`; tests/library.test.ts enforces this.
+import { Lexer } from './Lexer.js';
+import { Parser } from './Parser.js';
+import { Renderer } from './Renderer.js';
+import { DocumentNode, MarkdownNode } from './Ast.js';
+import { Token, TokenType } from './Token.js';
 
-export const DEFAULT_INPUT_PATH = path.join(__dirname, '..', 'tests', 'test-files', 'file1.md');
-export const DEFAULT_OUTPUT_DIR = path.join(__dirname, '..', 'output');
+export { Lexer } from './Lexer.js';
+export { Parser } from './Parser.js';
+export { Renderer } from './Renderer.js';
+export { Token, TokenType } from './Token.js';
+export * from './Ast.js';
 
-// Resolve the CLI argument against the caller's working directory,
-// falling back to the bundled sample file when no argument is given.
-export function resolveInputPath(arg: string | undefined, cwd: string = process.cwd()): string {
-    return arg ? path.resolve(cwd, arg) : DEFAULT_INPUT_PATH;
+/** Parses Markdown into an AST whose root is a `DocumentNode`. */
+export function parse(markdown: string): DocumentNode {
+    return new Parser(new Lexer(markdown)).parse();
 }
 
-export function compileMarkdown(markdownInput: string): string {
-    const lexer = new Lexer(markdownInput);
-    const parser = new Parser(lexer);
-    const documentNode = parser.parse();
-    return new Renderer().render(documentNode);
+/** Renders a Markdown AST (or any node within one) to an HTML string. */
+export function render(ast: MarkdownNode): string {
+    return new Renderer().render(ast);
 }
 
-// Compile a Markdown file to `<outputDir>/<name>.html` and return the output path.
-export function compileFile(inputPath: string, outputDir: string = DEFAULT_OUTPUT_DIR): string {
-    const markdownInput = fs.readFileSync(inputPath, 'utf8');
-    const htmlOutput = compileMarkdown(markdownInput);
-    const outputPath = path.join(outputDir, `${path.basename(inputPath, path.extname(inputPath))}.html`);
-    fs.mkdirSync(outputDir, { recursive: true });
-    fs.writeFileSync(outputPath, htmlOutput);
-    return outputPath;
+/** Compiles Markdown to HTML. Equivalent to `render(parse(markdown))`. */
+export function compile(markdown: string): string {
+    return render(parse(markdown));
 }
 
-// Run the CLI and return its exit code.
-export function main(
-    argv: string[],
-    cwd: string = process.cwd(),
-    outputDir: string = DEFAULT_OUTPUT_DIR
-): number {
-    const inputPath = resolveInputPath(argv[0], cwd);
-    try {
-        const outputPath = compileFile(inputPath, outputDir);
-        console.log(`HTML file generated successfully at: ${outputPath}`);
-        return 0;
-    } catch (error) {
-        console.error(`Error compiling ${inputPath}: ${error instanceof Error ? error.message : error}`);
-        return 1;
-    }
+/**
+ * Returns the full token stream for `markdown`, ending with a single EOF token.
+ * Useful for debugging and syntax highlighting.
+ */
+export function tokenize(markdown: string): Token[] {
+    const lexer = new Lexer(markdown);
+    const tokens: Token[] = [];
+    let token: Token;
+    do {
+        token = lexer.nextToken();
+        tokens.push(token);
+    } while (token.type !== TokenType.EOF);
+    return tokens;
 }
 
-if (require.main === module) {
-    process.exitCode = main(process.argv.slice(2));
-}
+/** @deprecated Use `compile`. Kept for callers of the pre-1.1 API. */
+export const compileMarkdown = compile;
