@@ -42,6 +42,7 @@ install needs no build step and no `trustedDependencies` entry.
 The package is ESM-only, has no runtime dependencies, and the core entry uses no
 Node built-ins, so the same import works on the server, in the browser, and in
 both Server and Client Components in Next.js (no `transpilePackages` needed).
+Use `import`; `require('keystroke')` from CommonJS needs Node 20.19+ or 22.12+.
 
 ## Library usage
 
@@ -115,7 +116,7 @@ keystroke <file.md> [output-dir]      # once installed
 bun src/bin.ts <file.md> [output-dir] # from this repository
 ```
 
-The paths are relative to your current directory. The HTML is written to
+The paths are relative to your current directory. `keystroke --help` prints usage. The HTML is written to
 `<output-dir>/<name>.html`, or `output/<name>.html` in the current directory when
 no output directory is given. For example, `bun src/bin.ts tests/test-files/file1.md`
 from the repository root writes `output/file1.html`.

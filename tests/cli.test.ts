@@ -48,6 +48,18 @@ describe('CLI', () => {
             expect(fs.readFileSync(outputPath, 'utf8')).toContain('<h1>Notes</h1>');
         });
 
+        it.each([
+            ['page.html', '.'],
+            ['output/page.html', 'output'],
+        ])('refuses to overwrite its input (%s into %s)', (input, outDir) => {
+            const inputPath = path.join(tmpDir, input);
+            fs.mkdirSync(path.dirname(inputPath), { recursive: true });
+            fs.writeFileSync(inputPath, '<p>keep me</p>');
+
+            expect(() => compileFile(inputPath, path.join(tmpDir, outDir))).toThrow(/refusing to overwrite/);
+            expect(fs.readFileSync(inputPath, 'utf8')).toBe('<p>keep me</p>');
+        });
+
         it('throws when the input file does not exist', () => {
             expect(() => compileFile(path.join(tmpDir, 'missing.md'), tmpDir)).toThrow();
         });
@@ -81,9 +93,29 @@ describe('CLI', () => {
             expect(fs.existsSync(path.join(tmpDir, 'output'))).toBe(false);
         });
 
-        it('prints usage and returns 0 for --help', () => {
-            expect(main(['--help'], tmpDir)).toBe(0);
+        it.each([['--help'], ['-h'], ['notes.md', '--help']])('prints usage and returns 0 for %p', (...argv) => {
+            expect(main(argv, tmpDir)).toBe(0);
             expect(console.log).toHaveBeenCalledWith(USAGE);
+        });
+
+        it.each([
+            ['an unknown flag', ['-v']],
+            ['a flag after the path', ['notes.md', '--out']],
+            ['more than two arguments (an unquoted glob)', ['a.md', 'b.md', 'c.md']],
+        ])('prints usage and returns 1 for %s without writing anything', (_label, argv) => {
+            fs.writeFileSync(path.join(tmpDir, 'a.md'), '# a\n');
+
+            expect(main(argv, tmpDir)).toBe(1);
+            expect(console.error).toHaveBeenCalledWith(USAGE);
+            expect(fs.readdirSync(tmpDir)).toEqual(['a.md']);
+        });
+
+        it('returns 1 without touching the input when it would overwrite it', () => {
+            fs.writeFileSync(path.join(tmpDir, 'page.html'), '<p>keep me</p>');
+
+            expect(main(['page.html', '.'], tmpDir)).toBe(1);
+            expect(console.error).toHaveBeenCalledWith(expect.stringContaining('refusing to overwrite'));
+            expect(fs.readFileSync(path.join(tmpDir, 'page.html'), 'utf8')).toBe('<p>keep me</p>');
         });
 
         it('returns 1 and reports the resolved path when the file is missing', () => {

@@ -52,7 +52,7 @@ browser as well as in Node.
 ## Usage
 
 ```ts
-import { htmlToLatex, htmlToLatexBodyOnly, parseHtml, Converter } from "./html";
+import { htmlToLatex, htmlToLatexBodyOnly, parseHtml, Converter } from "keystroke/html";
 
 const latex = htmlToLatex(`<h1>Title</h1><p>This is <strong>bold</strong> text.</p>`);
 
