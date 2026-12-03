@@ -93,6 +93,14 @@ describe('package.json', () => {
         expect(fs.existsSync(path.join(ROOT, file))).toBe(true);
     });
 
+    // For TypeScript consumers on legacy `moduleResolution: node10`, which ignores "exports".
+    it('typesVersions maps each subpath to the same declarations as exports', () => {
+        const subpaths = Object.keys(pkg.exports).filter(key => key !== '.' && key !== './package.json');
+        expect(pkg.typesVersions['*']).toEqual(
+            Object.fromEntries(subpaths.map(key => [key.slice(2), [pkg.exports[key].types]]))
+        );
+    });
+
     it('bin points at the built CLI', () => {
         expect(fs.existsSync(path.join(ROOT, pkg.bin.keystroke))).toBe(true);
     });
