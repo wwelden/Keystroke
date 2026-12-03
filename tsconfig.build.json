@@ -1,7 +1,7 @@
 {
   // Emits the published library to dist/: per-file ES modules plus .d.ts files.
   // Run with `bun run build`. dist/ is committed so GitHub installs work without
-  // a build step (see README, "Installing from GitHub").
+  // a build step (see README, "Installing").
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "target": "ES2020",

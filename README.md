@@ -131,6 +131,8 @@ To reproduce CI locally, use Node.js 24 and Bun 1.3.13:
 
 ```bash
 bun install --frozen-lockfile
+bun run build                  # typecheck and rebuild dist/
+git status --porcelain -- dist # must be empty: CI fails on a stale dist/
 bun run test --ci --runInBand
 ```
 
@@ -140,7 +142,8 @@ in sync with `package.json` when changing dependencies (for example, with
 continues to use `package-lock.json`; this project does not maintain `bun.lock`.
 
 The [unit test workflow](.github/workflows/unit-tests.yml) runs on every push and
-pull request. It installs locked dependencies, then runs every
+pull request. It installs locked dependencies, rebuilds `dist/` and fails if the
+committed copy differs, then runs every
 `tests/**/*.test.ts` suite through Jest.
 Install errors or failing tests fail the job. `--ci` prevents interactive behavior
 and automatic snapshot updates; `--runInBand` runs suites serially.
