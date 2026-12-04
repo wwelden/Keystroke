@@ -188,6 +188,22 @@ describe('playground drawer (#136)', () => {
     });
 });
 
+// The proof is an iframe with its own stylesheet (PREVIEW_CSS in
+// public/js/app.js), so it asks Google Fonts for its own list of faces. The
+// browser fakes a weight that the stylesheet uses and the list leaves out.
+describe('playground proof fonts (#140)', () => {
+    /** The Newsreader faces a Google Fonts URL asks for, each as "ital,opsz,wght". */
+    const newsreaderFaces = (source: string) =>
+        /family=Newsreader:ital,opsz,wght@([^&'"]+)/.exec(source)?.[1].split(';') ?? [];
+    const UPRIGHT_600 = '0,6..72,600';
+
+    test('the proof loads the Newsreader 600 face for its bold headings and text', () => {
+        const proof = loadPlayground().el('preview').srcdoc;
+
+        expect(newsreaderFaces(proof)).toContain(UPRIGHT_600);
+    });
+});
+
 // The drawer's syntax tree (astLines in public/js/app.js): one line per node
 // shown, and the count in the pane heading is the number of those lines.
 describe('playground syntax tree (#138)', () => {
