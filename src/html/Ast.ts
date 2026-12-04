@@ -184,12 +184,17 @@ export class TextNode extends HTMLNode {
     }
 }
 
+// How many \texttt{} are being rendered around the current text
+let typewriterDepth = 0;
+
 // Escape special LaTeX characters.
 // Order matters: backslash first to avoid double-escaping, and < > | after the
 // braces so the {} that ends their commands is kept. Written raw, those three
-// print as ¡ ¿ — under pdfLaTeX's default OT1 font encoding.
+// print as ¡ ¿ — under pdfLaTeX's default OT1 font encoding, except in
+// \texttt: typewriter fonts have them in every encoding, and there the
+// commands would take them from the math fonts instead.
 function escapeLaTeX(text: string): string {
-    return text
+    const escaped = text
         .split("\\").join("\\textbackslash ")
         .split("{").join("\\{")
         .split("}").join("\\}")
@@ -199,7 +204,11 @@ function escapeLaTeX(text: string): string {
         .split("#").join("\\#")
         .split("^").join("\\textasciicircum ")
         .split("_").join("\\_")
-        .split("~").join("\\textasciitilde ")
+        .split("~").join("\\textasciitilde ");
+    if (typewriterDepth > 0) {
+        return escaped;
+    }
+    return escaped
         .split("<").join("\\textless{}")
         .split(">").join("\\textgreater{}")
         .split("|").join("\\textbar{}");
@@ -324,7 +333,12 @@ export class CodeNode extends HTMLNode {
     }
 
     renderLaTeX(): string {
-        return "\\texttt{" + this.renderChildrenLaTeX() + "}";
+        typewriterDepth++;
+        try {
+            return "\\texttt{" + this.renderChildrenLaTeX() + "}";
+        } finally {
+            typewriterDepth--;
+        }
     }
 }
 

@@ -157,7 +157,7 @@ describe('htmlToLatexBodyOnly preserves content', () => {
     ['<p>a&#124;b &#60;c&#62;</p>', 'a\\textbar{}b \\textless{}c\\textgreater{}'],
     ['<p>{&lt;} \\&gt;</p>', '\\{\\textless{}\\} \\textbackslash \\textgreater{}'],
     ['<h2>a < b</h2>', '\\subsection{a \\textless{} b}'],
-    ['<p><b>x &gt; y</b> and <code>a | b &lt; c</code></p>', '\\textbf{x \\textgreater{} y} and \\texttt{a \\textbar{} b \\textless{} c}'],
+    ['<p><b>x &gt; y</b> | <i>z</i></p>', '\\textbf{x \\textgreater{} y} \\textbar{} \\textit{z}'],
     ['<ul><li>a &lt; b</li></ul>', '\\begin{itemize}\n\\item a \\textless{} b\n\\end{itemize}'],
     ['<a href="x">a &gt; b</a>', '\\href{x}{a \\textgreater{} b}'],
     [
@@ -165,6 +165,17 @@ describe('htmlToLatexBodyOnly preserves content', () => {
       '\\begin{tabular}{ll}\n\\toprule\n\\textbf{a\\textbar{}b} & \\textless{}c\\textgreater{} \\\\\n\\midrule\n\\bottomrule\n\\end{tabular}',
     ],
   ])('writes < > | in text as LaTeX commands: %j', (input, expected) => {
+    expect(htmlToLatexBodyOnly(input)).toBe(expected);
+  });
+
+  // Typewriter fonts have < > | in every encoding, so inline code already
+  // printed them right; the commands would swap in glyphs from the math fonts
+  it.each([
+    ['<p><code>a | b &lt; c &gt; d</code></p>', '\\texttt{a | b < c > d}'],
+    ['<p><code>x <b>&lt; y</b></code></p>', '\\texttt{x \\textbf{< y}}'],
+    ['<p>a &lt; <code>b &lt; c</code> &lt; d</p>', 'a \\textless{} \\texttt{b < c} \\textless{} d'],
+    ['<p><code>50% {a_b} &lt;</code></p>', '\\texttt{50\\% \\{a\\_b\\} <}'],
+  ])('keeps < > | as written in inline code: %j', (input, expected) => {
     expect(htmlToLatexBodyOnly(input)).toBe(expected);
   });
 
