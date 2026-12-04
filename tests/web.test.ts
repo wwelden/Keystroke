@@ -217,6 +217,18 @@ describe('playground syntax tree (#138)', () => {
         expect(page.el('ast-count').textContent).toBe('2');
     });
 
+    // A pattern that backtracks over a run of spaces takes about a minute here; splitting on line breaks takes milliseconds.
+    test('a very long run of spaces inside a line does not slow the tree down', () => {
+        const page = loadPlayground({ draft: '```\nleft' + ' '.repeat(200000) + 'right\nnext\n```' });
+        const start = Date.now();
+        page.toggleHood();
+        const elapsed = Date.now() - start;
+
+        expect(page.ast.textContent).toBe(`DOCUMENT document\n  CODE_BLOCK left${' '.repeat(44)}\n`);
+        expect(page.el('ast-count').textContent).toBe('2');
+        expect(elapsed).toBeLessThan(5000);
+    });
+
     test('every kind of line break in a value is taken out', () => {
         const page = loadPlayground({ draft: '```\na\rb\u2028c\u2029d\r\n\r\ne\n```' });
         page.toggleHood();

@@ -214,11 +214,12 @@ $e^(i*pi) + 1 = 0$
 
     // ── Under the hood ─────────────────────────────────────────────
     // One entry per node shown, so the pane has one line per node and the count
-    // is the number of entries. A line break inside a value (a code block's
-    // lines), with the blank lines and indentation around it, is shown as one
-    // space so the value stays on its node's line.
+    // is the number of entries. A value that spans lines (a code block) is
+    // shown on its node's line: each of its lines trimmed, blank ones dropped,
+    // and the rest joined with a space.
     function astLines(node, depth = 0, lines = []) {
-        const value = String(node.text || node.value || '').trim().replace(/\s*[\n\r\u2028\u2029]\s*/g, ' ');
+        const value = String(node.text || node.value || '')
+            .split(/[\n\r\u2028\u2029]/).map(line => line.trim()).filter(Boolean).join(' ');
         lines.push(`${'  '.repeat(depth)}<b>${escapeHtml(node.type)}</b>${value ? ' ' + escapeHtml(value.slice(0, 48)) : ''}\n`);
         for (const child of node.children || []) {
             if (child.type === 'SPACE' || child.type === 'NEWLINE') continue;
