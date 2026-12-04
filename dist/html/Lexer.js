@@ -37,18 +37,77 @@ const tagTokenTypes = {
     hr: TokenType.HR,
     br: TokenType.BR,
 };
+// Named character references: the markup escapes, common typographic
+// punctuation, and (added below) HTML's Latin-1 names. Names are case-sensitive.
 const htmlEntities = {
     '&amp;': '&',
     '&lt;': '<',
     '&gt;': '>',
     '&quot;': '"',
     '&apos;': "'",
-    '&nbsp;': '\u00A0', // Non-breaking space
+    '&ensp;': '\u2002',
+    '&emsp;': '\u2003',
+    '&thinsp;': '\u2009',
+    '&ndash;': '\u2013',
+    '&mdash;': '\u2014',
+    '&lsquo;': '\u2018',
+    '&rsquo;': '\u2019',
+    '&sbquo;': '\u201A',
+    '&ldquo;': '\u201C',
+    '&rdquo;': '\u201D',
+    '&bdquo;': '\u201E',
+    '&dagger;': '\u2020',
+    '&Dagger;': '\u2021',
+    '&bull;': '\u2022',
+    '&hellip;': '\u2026',
+    '&permil;': '\u2030',
+    '&prime;': '\u2032',
+    '&Prime;': '\u2033',
+    '&lsaquo;': '\u2039',
+    '&rsaquo;': '\u203A',
+    '&euro;': '\u20AC',
+    '&trade;': '\u2122',
 };
+// HTML's Latin-1 names in code point order: &nbsp; is U+00A0, &yuml; is U+00FF
+const LATIN1_ENTITY_NAMES = 'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr ' +
+    'deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest ' +
+    'Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ' +
+    'ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig ' +
+    'agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml ' +
+    'eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml';
+LATIN1_ENTITY_NAMES.split(' ').forEach((name, i) => {
+    htmlEntities['&' + name + ';'] = String.fromCharCode(0xA0 + i);
+});
+// &#128; to &#159; name C1 control characters, but HTML decodes them as the
+// Windows-1252 characters at those positions (&#151; is an em dash)
+const WINDOWS_1252_C1 = '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F' +
+    '\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178';
+const NUMERIC_REFERENCE = /^&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));$/;
+// Decodes one character reference candidate ('&' through ';'): a name from the
+// table, or a numeric reference (&#N; decimal, &#xN; hex). Code points that
+// cannot be a character (0, surrogates, above U+10FFFF) become U+FFFD.
+// Anything else is not a reference and is returned as written.
+function decodeCharacterReference(reference) {
+    if (Object.prototype.hasOwnProperty.call(htmlEntities, reference)) {
+        return htmlEntities[reference];
+    }
+    const numeric = NUMERIC_REFERENCE.exec(reference);
+    if (numeric === null) {
+        return reference;
+    }
+    const code = numeric[1] !== undefined ? parseInt(numeric[1], 10) : parseInt(numeric[2], 16);
+    if (code === 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) {
+        return '\uFFFD';
+    }
+    if (code >= 0x80 && code <= 0x9F) {
+        return WINDOWS_1252_C1[code - 0x80];
+    }
+    return String.fromCodePoint(code);
+}
 // Decodes the character references in an attribute value, using the same
-// rules as text: a candidate is '&', up to 9 name characters, then ';'
+// rules as text: a candidate is '&', then characters up to a ';'
 export function decodeHTMLEntities(value) {
-    return value.replace(/&[^;<&\s]{0,9};/g, entity => Object.prototype.hasOwnProperty.call(htmlEntities, entity) ? htmlEntities[entity] : entity);
+    return value.replace(/&[^;<&\s]*;/g, reference => decodeCharacterReference(reference));
 }
 export function isLetter(ch) {
     return ('a' <= ch && ch <= 'z') || ('A' <= ch && ch <= 'Z') || ch === '_';
@@ -206,9 +265,11 @@ export class Lexer {
     readHTMLEntity() {
         const position = this.position;
         this.readChar(); // skip '&'
-        // A candidate ends at ';'; '<', '&' or whitespace means this '&' is literal
+        // A candidate ends at ';'; '<', '&' or whitespace means this '&' is literal.
+        // There is no length cap: numeric references may be zero-padded, and
+        // every character scanned here is consumed, so the scan stays linear.
         while (this.ch !== ';' && this.ch !== '<' && this.ch !== '&' && !/\s/.test(this.ch) &&
-            this.ch !== EOF_CHAR && this.position - position < 10) {
+            this.ch !== EOF_CHAR) {
             this.readChar();
         }
         if (this.ch === ';') {
@@ -219,6 +280,6 @@ export class Lexer {
         return this.input.slice(position, this.position);
     }
     decodeHTMLEntity(entity) {
-        return Object.prototype.hasOwnProperty.call(htmlEntities, entity) ? htmlEntities[entity] : entity;
+        return decodeCharacterReference(entity);
     }
 }

@@ -1,5 +1,6 @@
-import { Lexer, isLetter, isDigit } from '../../src/html/Lexer';
+import { Lexer, decodeHTMLEntities, isLetter, isDigit } from '../../src/html/Lexer';
 import { TokenType } from '../../src/html/Token';
+import { htmlToLatexBodyOnly } from '../../src/html';
 
 describe('html Lexer', () => {
   it('initializes state on construction', () => {
@@ -180,6 +181,144 @@ describe('html Lexer', () => {
     ['&unknown;', '&unknown;'],
   ])('decodeHTMLEntity(%s)', (entity, expected) => {
     expect(new Lexer('').decodeHTMLEntity(entity)).toBe(expected);
+  });
+
+  describe('character references (#118)', () => {
+    // [reference, decoded]: each must decode the same way in text and in attributes
+    const decoded: [string, string][] = [
+      // decimal
+      ['&#39;', "'"],
+      ['&#169;', '\u00A9'],
+      ['&#8212;', '\u2014'],
+      // hex, with either case of the 'x' and of the digits
+      ['&#x41;', 'A'],
+      ['&#X41;', 'A'],
+      ['&#x2014;', '\u2014'],
+      ['&#xe9;', '\u00E9'],
+      ['&#xE9;', '\u00E9'],
+      // supplementary plane (one code point, two UTF-16 code units)
+      ['&#128512;', '\u{1F600}'],
+      ['&#x1F600;', '\u{1F600}'],
+      ['&#x10FFFF;', '\u{10FFFF}'],
+      // zero-padded, past the old 9-character scan cap
+      ['&#0000000039;', "'"],
+      ['&#x00000000041;', 'A'],
+      // invalid code points become U+FFFD
+      ['&#0;', '\uFFFD'],
+      ['&#x0;', '\uFFFD'],
+      ['&#xD800;', '\uFFFD'],
+      ['&#xDFFF;', '\uFFFD'],
+      ['&#55296;', '\uFFFD'],
+      ['&#x110000;', '\uFFFD'],
+      ['&#99999999999999999999999;', '\uFFFD'],
+      // &#128;-&#159; are the Windows-1252 characters, as in browsers
+      ['&#146;', '\u2019'],
+      ['&#151;', '\u2014'],
+      ['&#x80;', '\u20AC'],
+      ['&#129;', '\u0081'],
+      // named
+      ['&mdash;', '\u2014'],
+      ['&ndash;', '\u2013'],
+      ['&hellip;', '\u2026'],
+      ['&lsquo;', '\u2018'],
+      ['&rsquo;', '\u2019'],
+      ['&ldquo;', '\u201C'],
+      ['&rdquo;', '\u201D'],
+      ['&copy;', '\u00A9'],
+      ['&reg;', '\u00AE'],
+      ['&trade;', '\u2122'],
+      ['&euro;', '\u20AC'],
+      ['&bull;', '\u2022'],
+      ['&eacute;', '\u00E9'],
+      ['&Eacute;', '\u00C9'],
+      ['&yuml;', '\u00FF'],
+      ['&nbsp;', '\u00A0'],
+    ];
+
+    // Not character references: these stay as written
+    const literal = [
+      '&#;',
+      '&#x;',
+      '&#12a;',
+      '&#xG1;',
+      '&#-1;',
+      '&#+1;',
+      '&#1.5;',
+      '&#1e3;',
+      '&#x1F600',     // no ';'
+      '&# 39;',
+      '&MDASH;',      // names are case-sensitive
+      '&unknownentityname;',
+      '&constructor;', // Object.prototype keys are not entities
+      '&__proto__;',
+      '&toString;',
+    ];
+
+    it.each(decoded)('decodeHTMLEntity(%s)', (reference, expected) => {
+      expect(new Lexer('').decodeHTMLEntity(reference)).toBe(expected);
+    });
+
+    it.each(decoded)('decodes %s in a text run', (reference, expected) => {
+      const l = new Lexer(`a${reference}b<p>`);
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TEXT, literal: `a${expected}b` });
+      expect(l.nextToken().type).toBe(TokenType.P);
+    });
+
+    it.each(decoded)('decodes %s in an attribute value', (reference, expected) => {
+      expect(decodeHTMLEntities(`a${reference}b`)).toBe(`a${expected}b`);
+    });
+
+    it.each(literal)('leaves %j alone in text and attributes', (text) => {
+      expect(new Lexer(`a${text}b`).nextToken().literal).toBe(`a${text}b`);
+      expect(decodeHTMLEntities(`a${text}b`)).toBe(`a${text}b`);
+    });
+
+    it('decodes adjacent references, and one right after a literal "&"', () => {
+      const input = '&#39;&#x2014;&mdash;&&#38;&amp;#39;';
+      const expected = "'\u2014\u2014&&&#39;";
+      expect(new Lexer(input).nextToken().literal).toBe(expected);
+      expect(decodeHTMLEntities(input)).toBe(expected);
+    });
+
+    it('decodes a reference only once (no double decoding)', () => {
+      expect(new Lexer('&#38;mdash; &amp;#39; &#38;#38;').nextToken().literal).toBe('&mdash; &#39; &#38;');
+      expect(decodeHTMLEntities('&#38;mdash; &amp;#39; &#38;#38;')).toBe('&mdash; &#39; &#38;');
+    });
+
+    it('stays linear on long runs that never become a reference', () => {
+      const long = '&' + 'a'.repeat(200_000) + ' ' + '&#'.repeat(100_000) + '&' + '0'.repeat(200_000);
+      const start = Date.now();
+      expect(new Lexer(long).nextToken().literal).toBe(long);
+      expect(decodeHTMLEntities(long)).toBe(long);
+      expect(Date.now() - start).toBeLessThan(2000);
+    });
+
+    // The issue's acceptance cases, end to end
+    it.each([
+      ['<p>it&#39;s &#x2014; &mdash;</p>', "it's \u2014 \u2014"],
+      ['<p>it&#39;s &#169; &#x41; &mdash; &rsquo;</p>', "it's \u00A9 A \u2014 \u2019"],
+      ['<p>&#0;&#xD800;</p>', '\uFFFD\uFFFD'],
+      ['<a href="a&#38;b">x</a>', '\\href{a&b}{x}'],
+      ['<a href="a&#x26;b&mdash;c">x</a>', '\\href{a&b\u2014c}{x}'],
+      ['<a href=a&#38;b>x</a>', '\\href{a&b}{x}'],
+    ])('htmlToLatexBodyOnly(%j)', (html, expected) => {
+      expect(htmlToLatexBodyOnly(html)).toBe(expected);
+    });
+
+    // A decoded character is ordinary text from then on: it is LaTeX-escaped
+    // exactly like the same character written literally, and cannot open a tag.
+    it.each([
+      ['<p>&#92;&#123;&#125;&#36;&#38;&#37;&#35;&#94;&#95;&#126;</p>', '<p>\\{}$&amp;%#^_~</p>'],
+      ['<p>&#x5C;textbf&#x7B;x&#x7D;</p>', '<p>\\textbf{x}</p>'],
+      ['<pre>&#92;end{lstlisting}</pre>', '<pre>\\end{lstlisting}</pre>'],
+      ['<code>a&#95;b</code>', '<code>a_b</code>'],
+    ])('%j renders like the literal %j', (references, written) => {
+      expect(htmlToLatexBodyOnly(references)).toBe(htmlToLatexBodyOnly(written));
+    });
+
+    it('does not let a decoded "<" start a tag', () => {
+      expect(htmlToLatexBodyOnly('<p>&#60;b&#62;x&#60;/b&#62; &#x3C;script&#x3E;</p>')).toBe('<b>x</b> <script>');
+    });
   });
 
   it.each([
