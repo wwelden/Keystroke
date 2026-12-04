@@ -33,6 +33,7 @@ export declare class Parser {
     private getHeaderLevel;
     private extractAttributes;
     private extractAttribute;
+    private findAttribute;
     private extractLanguageFromClass;
     private isClosingTag;
     private atClosingTag;

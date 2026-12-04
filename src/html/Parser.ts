@@ -159,7 +159,7 @@ export class Parser {
     }
 
     private parseList(ordered: boolean): Node {
-        const list = new ListNode(ordered, ordered ? this.extractAttributes("start") : {});
+        const list = new ListNode(ordered, ordered ? this.extractAttributes("start", "reversed") : {});
         const type = this.openElement();
 
         while (!this.curTokenIs(TokenType.EOF) && !this.atClosingTag()) {
@@ -177,6 +177,7 @@ export class Parser {
                     let item = list.items[list.items.length - 1];
                     if (item === undefined) {
                         item = new ListItemNode("", {});
+                        item.implied = true;
                         list.children.push(item);
                         list.items.push(item);
                     }
@@ -342,12 +343,12 @@ export class Parser {
         }
     }
 
-    // Those of the named attributes the current tag gives a value
+    // Those of the named attributes the current tag has; one without a value is ""
     private extractAttributes(...names: string[]): Attributes {
         const attributes: Attributes = {};
         for (const name of names) {
-            const value = this.extractAttribute(name);
-            if (value !== "") {
+            const value = this.findAttribute(name);
+            if (value !== undefined) {
                 attributes[name] = value;
             }
         }
@@ -355,6 +356,10 @@ export class Parser {
     }
 
     private extractAttribute(attrName: string): string {
+        return this.findAttribute(attrName) ?? "";
+    }
+
+    private findAttribute(attrName: string): string | undefined {
         // Scan the raw tag literal attribute by attribute, supporting
         // name="value", name='value', name=value and bare name forms.
         // Names are matched whole and case-insensitively; the first
@@ -416,7 +421,7 @@ export class Parser {
                 return decodeHTMLEntities(value);
             }
         }
-        return "";
+        return undefined;
     }
 
     private extractLanguageFromClass(): string {

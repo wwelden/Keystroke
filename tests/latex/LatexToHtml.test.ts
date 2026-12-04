@@ -727,3 +727,82 @@ describe('LaTeX \\emph, table lines and text symbols (#123)', () => {
         expect(latexToHtmlBodyOnly(input)).toBe(expected);
     });
 });
+
+// #129: htmlToLatex numbers an <ol start> or <li value> with \setcounter, which
+// came back as literal text inside the <ol>.
+describe('enumerate counters (#129)', () => {
+    const R = String.raw;
+
+    it('reads \\setcounter before the first \\item as the start of the list', () => {
+        expect(latexToHtmlBodyOnly(R`\begin{enumerate}
+\setcounter{enumi}{4}
+\item a
+\item b
+\end{enumerate}`)).toBe('<ol start="5">\n<li>a</li>\n<li>b</li>\n</ol>');
+    });
+
+    it('reads \\setcounter before a later \\item as the value of that item', () => {
+        expect(latexToHtmlBodyOnly(R`\begin{enumerate}
+\item a
+\setcounter{enumi}{7}
+\item b
+\setcounter{enumi}{-3}
+\item c
+\end{enumerate}`)).toBe('<ol>\n<li>a</li>\n<li value="8">b</li>\n<li value="-2">c</li>\n</ol>');
+    });
+
+    it('numbers the list at the level the counter belongs to', () => {
+        expect(latexToHtmlBodyOnly(R`\begin{enumerate}
+\item a\begin{enumerate}
+\setcounter{enumii}{2}
+\item b
+\setcounter{enumi}{8}
+\item c
+\end{enumerate}
+
+\item d
+\end{enumerate}`)).toBe(
+            '<ol>\n<li>a<ol start="3">\n<li>b</li>\n<li>c</li>\n</ol>\n</li>\n<li value="9">d</li>\n</ol>',
+        );
+        // An itemize is not an enumerate level, and its items take no number
+        expect(latexToHtmlBodyOnly(R`\begin{enumerate}\item a\begin{itemize}\setcounter{enumi}{6}\item b\end{itemize}\item c\end{enumerate}`))
+            .toBe('<ol>\n<li>a<ul>\n<li>b</li>\n</ul>\n</li>\n<li value="7">c</li>\n</ol>');
+    });
+
+    it('drops a counter of a level that is not open, as LaTeX resets it when the list begins', () => {
+        expect(latexToHtmlBodyOnly(R`\setcounter{enumi}{4}\begin{enumerate}\setcounter{enumii}{4}\item a\end{enumerate}`))
+            .toBe('<ol>\n<li>a</li>\n</ol>');
+        expect(latexToHtmlBodyOnly(R`\begin{enumerate}\item a\setcounter{enumi}{4}\end{enumerate}\begin{enumerate}\item b\end{enumerate}`))
+            .toBe('<ol>\n<li>a</li>\n</ol>\n<ol>\n<li>b</li>\n</ol>');
+    });
+
+    it('uses the last counter set before an item', () => {
+        expect(latexToHtmlBodyOnly(R`\begin{enumerate}\setcounter{enumi}{4}\setcounter{enumi}{9}\item a\end{enumerate}`))
+            .toBe('<ol start="10">\n<li>a</li>\n</ol>');
+    });
+
+    it('leaves any other \\setcounter as it was', () => {
+        for (const other of [
+            R`\setcounter{page}{4}`, R`\setcounter{enumv}{4}`, R`\setcounter{enumi}{x}`, R`\setcounter{enumi}{1.5}`,
+            R`\setcounter{enumi}{99999999999}`, R`\setcounter{enumi}{\value{page}}`, R`\setcounter{enumi}`, R`\setcounter`,
+        ]) {
+            const html = latexToHtmlBodyOnly(R`\begin{enumerate}\item a ` + other + R` b\end{enumerate}`);
+            expect(html).toContain(R`\setcounter`);
+            expect(html).not.toContain('value=');
+            expect(html).not.toContain('start=');
+        }
+    });
+
+    it('converts the lists htmlToLatex numbers back to the same HTML', () => {
+        for (const html of [
+            '<ol start="5">\n<li>a</li>\n<li value="8">b</li>\n</ol>',
+            '<ol>\n<li>a<ol start="3">\n<li>b</li>\n</ol>\n</li>\n<li value="7">c</li>\n</ol>',
+            '<ol start="0">\n<li>a</li>\n<li value="-2">b</li>\n</ol>',
+        ]) {
+            expect(latexToHtmlBodyOnly(htmlToLatexBodyOnly(html))).toBe(html);
+        }
+        // A reversed list comes back with the number of each item spelled out
+        expect(latexToHtmlBodyOnly(htmlToLatexBodyOnly('<ol reversed><li>a</li><li>b</li></ol>')))
+            .toBe('<ol start="2">\n<li>a</li>\n<li value="1">b</li>\n</ol>');
+    });
+});

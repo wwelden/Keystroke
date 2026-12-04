@@ -33,6 +33,14 @@ browser as well as in Node.
 - `<ol>` → `\begin{enumerate}...\end{enumerate}`
 - `<li>` → `\item`
 
+An ordered list keeps its numbering: `<ol start="5">`, `<ol reversed>` and
+`<li value="8">` put `\setcounter{enumi}{4}` (the number minus one) before the
+items they renumber, using the counter of the list's nesting level (`enumi` to
+`enumiv`). A number that level cannot print is not set, so that item follows
+on from the one before it: the second and fourth levels are lettered (1 to
+26), and the third is a roman numeral (1 to 100000). `latexToHtml` reads the
+same `\setcounter` lines back as `start` and `value`.
+
 ### Code
 - `<code>` → `\texttt{}`
 - `<pre>` → `\begin{lstlisting}...\end{lstlisting}`

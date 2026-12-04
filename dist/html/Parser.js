@@ -120,7 +120,7 @@ export class Parser {
         return formatting;
     }
     parseList(ordered) {
-        const list = new ListNode(ordered, ordered ? this.extractAttributes("start") : {});
+        const list = new ListNode(ordered, ordered ? this.extractAttributes("start", "reversed") : {});
         const type = this.openElement();
         while (!this.curTokenIs(TokenType.EOF) && !this.atClosingTag()) {
             if (this.curTokenIs(TokenType.LI)) {
@@ -139,6 +139,7 @@ export class Parser {
                     let item = list.items[list.items.length - 1];
                     if (item === undefined) {
                         item = new ListItemNode("", {});
+                        item.implied = true;
                         list.children.push(item);
                         list.items.push(item);
                     }
@@ -286,18 +287,21 @@ export class Parser {
             default: return 1;
         }
     }
-    // Those of the named attributes the current tag gives a value
+    // Those of the named attributes the current tag has; one without a value is ""
     extractAttributes(...names) {
         const attributes = {};
         for (const name of names) {
-            const value = this.extractAttribute(name);
-            if (value !== "") {
+            const value = this.findAttribute(name);
+            if (value !== undefined) {
                 attributes[name] = value;
             }
         }
         return attributes;
     }
     extractAttribute(attrName) {
+        return this.findAttribute(attrName) ?? "";
+    }
+    findAttribute(attrName) {
         // Scan the raw tag literal attribute by attribute, supporting
         // name="value", name='value', name=value and bare name forms.
         // Names are matched whole and case-insensitively; the first
@@ -354,7 +358,7 @@ export class Parser {
                 return decodeHTMLEntities(value);
             }
         }
-        return "";
+        return undefined;
     }
     extractLanguageFromClass() {
         // Extract language from class attribute like class="language-go".

@@ -117,6 +117,17 @@ describe('html Parser', () => {
     const list = find(doc.children, ListNode);
     expect(list!.attributes).toEqual({ start: '5' });
     expect(list!.items.map(item => item.attributes)).toEqual([{}, { value: '8' }]);
+    expect(list!.items.map(item => item.implied)).toEqual([false, false]);
+  });
+
+  it('keeps reversed on an ordered list, and no list attribute on an unordered one', () => {
+    expect(find(parse('<ol reversed><li>a</li></ol>').doc.children, ListNode)!.attributes).toEqual({ reversed: '' });
+    expect(find(parse('<ul reversed start="3"><li>a</li></ul>').doc.children, ListNode)!.attributes).toEqual({});
+  });
+
+  it('marks the item it makes for content outside an <li>', () => {
+    const list = find(parse('<ol>stray<li>a</li>more</ol>').doc.children, ListNode);
+    expect(list!.items.map(item => item.implied)).toEqual([true, false]);
   });
 
   it('parses a list item', () => {

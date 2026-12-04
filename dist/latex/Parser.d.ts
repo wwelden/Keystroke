@@ -10,6 +10,7 @@ export declare class Parser {
     private failedScanStart;
     private failedScanEnd;
     private failedScanAtBlankLine;
+    private lists;
     constructor(lexer: Lexer);
     private nextToken;
     getErrors(): string[];
@@ -28,6 +29,13 @@ export declare class Parser {
      */
     private stoppedOnTerminator;
     private parseElement;
+    /**
+     * Reads \setcounter{enumi}{4} (enumi to enumiv, a whole number) and returns
+     * true; anything else is left unread. It prints nothing: the next \item of
+     * the open enumerate at that level is numbered one more. With no enumerate
+     * open at that level it has no effect, as the counter is reset when one begins.
+     */
+    private parseEnumerateCounter;
     private parseSection;
     private parseCommand;
     private parseEnvironment;

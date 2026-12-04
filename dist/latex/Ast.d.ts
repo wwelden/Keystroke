@@ -61,11 +61,15 @@ export declare class CommandNode extends LaTeXNode {
 export declare class EnvironmentNode extends LaTeXNode {
     environment: string;
     options: string;
+    /** The number a \setcounter gave the first \item of an enumerate. */
+    start?: number;
     constructor(type: TokenType, environment: string, options: string);
     renderHTML(ctx?: RenderContext): string;
 }
 /** \item inside a list environment. */
 export declare class ItemNode extends LaTeXNode {
+    /** The number a \setcounter gave an \item after the first of an enumerate. */
+    value?: number;
     constructor();
     renderHTML(ctx?: RenderContext): string;
 }
