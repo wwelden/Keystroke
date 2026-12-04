@@ -270,6 +270,18 @@ describe('html AST', () => {
       expect(result).not.toContain('[language=');
     });
 
+    it('leaves out a language listings does not define, keeping it on the node', () => {
+      const pre = new PreNode('x', 'javascript', {});
+      expect(pre.renderLaTeX()).toBe('\\begin{lstlisting}\nx\n\\end{lstlisting}\n');
+      expect(pre.language).toBe('javascript');
+    });
+
+    it('keeps the escape for a listing terminator when the language is left out', () => {
+      expect(new PreNode('\\end{lstlisting}', 'rust', {}).renderLaTeX()).toBe(
+        '\\begin{lstlisting}[escapeinside={(*@}{@*)}]\n(*@\\textbackslash{}@*)end{lstlisting}\n\\end{lstlisting}\n',
+      );
+    });
+
     it('keeps the text of child nodes built without children', () => {
       const pre = new PreNode('', '', {});
       pre.children = [new HTMLNode({ content: 'const x = 1;' }), new LinkNode('https://example.com', ' a_b', {})];

@@ -184,6 +184,59 @@ describe('htmlToLatexBodyOnly preserves content', () => {
     );
   });
 
+  it.each([
+    ['<pre><code class="language-python">print(1)</code></pre>', 'python'],
+    ['<pre class="highlight"><code class="hljs language-go">print(1)</code></pre>', 'go'],
+    ['<pre>\n<code class="language-python">print(1)</code></pre>', 'python'],
+    ['<pre class="language-go"><code class="language-python">print(1)</code></pre>', 'go'],
+  ])('takes the listing language from a sole <code> child when <pre> has none: %s', (input, language) => {
+    expect(htmlToLatexBodyOnly(input)).toContain('\\begin{lstlisting}[language=' + language + ']\n');
+  });
+
+  it('takes no listing language from a <code> that is only part of the <pre>', () => {
+    expect(htmlToLatexBodyOnly('<pre><code class="language-python">a</code> or <code class="language-go">b</code></pre>')).toBe(
+      '\\begin{lstlisting}\na or b\n\\end{lstlisting}',
+    );
+    expect(htmlToLatexBodyOnly('<pre>$ <code class="language-python">a</code></pre>')).toBe(
+      '\\begin{lstlisting}\n$ a\n\\end{lstlisting}',
+    );
+  });
+
+  // listings stops the compile with "Couldn't load requested language" for these
+  it.each([
+    '<pre class="language-javascript">x</pre>',
+    '<pre class="language-ts">x</pre>',
+    '<pre><code class="language-ts">x</code></pre>',
+    '<pre><code class="language-javascript">x</code></pre>',
+    '<pre><code class="language-rust">x</code></pre>',
+    '<pre class="language-lua">x</pre>',
+    '<pre class="language-constructor">x</pre>',
+    '<pre class="language-__proto__">x</pre>',
+    '<pre class="language-go,escapeinside={(*}{*)}">x</pre>',
+  ])('omits a language listings does not define: %s', input => {
+    expect(htmlToLatexBodyOnly(input)).toBe('\\begin{lstlisting}\nx\n\\end{lstlisting}');
+  });
+
+  it.each([
+    ['go', 'go'],
+    ['Python', 'Python'],
+    ['PYTHON', 'PYTHON'],
+    ['sh', 'sh'],
+    ['c++', 'c++'],
+    ['py', 'Python'],
+    ['PY', 'Python'],
+    ['shell', 'bash'],
+    ['cpp', 'C++'],
+  ])('passes language-%s to listings as %s', (cls, language) => {
+    expect(htmlToLatexBodyOnly(`<pre><code class="language-${cls}">x</code></pre>`)).toBe(
+      '\\begin{lstlisting}[language=' + language + ']\nx\n\\end{lstlisting}',
+    );
+  });
+
+  it('ignores the language class of inline code', () => {
+    expect(htmlToLatexBodyOnly('<p>Run <code class="language-ts">x</code></p>')).toBe('Run \\texttt{x}');
+  });
+
   it('renders a caption and stray table text above the tabular', () => {
     expect(htmlToLatexBodyOnly('<table><caption>Report</caption><tr><td>A</td></tr><tr>loose<td>B</td></tr></table>')).toBe(
       'Report\nloose\n\\begin{tabular}{l}\n\\toprule\nA \\\\\n\\midrule\nB \\\\\n\\bottomrule\n\\end{tabular}',

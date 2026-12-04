@@ -3,6 +3,9 @@ import { TokenType, newToken } from "./Token.js";
 import { DocumentNode, HeaderNode, ParagraphNode, FormattingNode, ListNode, ListItemNode, LinkNode, CodeNode, PreNode, BlockquoteNode, TableNode, TableRowNode, TableCellNode, BreakNode, HorizontalRuleNode, TextNode, } from "./Ast.js";
 // HTML collapses runs of these into one space (U+00A0 &nbsp; is not one of them)
 const HTML_WHITESPACE = /[ \t\n\r\f]+/g;
+function isWhitespaceTextNode(node) {
+    return node instanceof TextNode && node.text.replace(HTML_WHITESPACE, "") === "";
+}
 export class Parser {
     constructor(lexer) {
         this.preDepth = 0; // > 0 while inside <pre>, where whitespace is kept
@@ -158,7 +161,7 @@ export class Parser {
         return link;
     }
     parseCode() {
-        const code = new CodeNode("", "", {});
+        const code = new CodeNode("", this.extractLanguageFromClass(), {});
         code.children = this.parseEnclosedContent();
         return code;
     }
@@ -172,6 +175,14 @@ export class Parser {
         }
         finally {
             this.preDepth--;
+        }
+        // <pre><code class="language-go">: with no language of its own, the
+        // block takes the one on the <code> that is all of its content
+        if (pre.language === "") {
+            const content = pre.children.filter(child => !isWhitespaceTextNode(child));
+            if (content.length === 1 && content[0] instanceof CodeNode) {
+                pre.language = content[0].language;
+            }
         }
         return pre;
     }
