@@ -19,6 +19,7 @@ import {
     EnvironmentNode,
     SectionNode,
     MathNode,
+    Lexer,
 } from '../../src/latex';
 
 describe('latex public API', () => {
@@ -494,6 +495,18 @@ describe('LaTeX section titles (#122)', () => {
             '<h1>a <strong>b</strong></h1>',
             ['unterminated group: missing closing }', 'unterminated group: missing closing }'],
         ]);
+    });
+
+    it('scans ahead once over a run of unclosed short titles (#121)', () => {
+        const input = String.raw`\section[`.repeat(2000);
+        const spy = jest.spyOn(Lexer.prototype, 'nextToken');
+        try {
+            parseLatex(input);
+            // 4001 tokens: one pass to parse plus one failed scan. A scan per "[" would take ~2000 passes.
+            expect(spy.mock.calls.length).toBeLessThan(3 * 4001);
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it('keeps the source text in SectionNode.title', () => {
