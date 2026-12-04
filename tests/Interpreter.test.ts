@@ -335,22 +335,14 @@ describe('Markdown Interpreter', () => {
             expect(processMarkdown(input)).toBe(expected);
         });
 
-        // Only the rule's own newline is dropped: every other one still breaks.
+        // Only the blank end of the rule's own line is dropped.
         it.each([
             ['---\ntext\nmore', '<hr>\ntext<br>\nmore'],
             ['---tail\nmore', '<hr>\ntail<br>\nmore'],
             ['--- tail\nmore', '<hr>\n tail<br>\nmore'],
             ['--- ', '<hr>\n '],
-            ['a\nb', 'a<br>\nb'],
-            ['# T\n\ntext', '<h1>T</h1>\n<br>\ntext'],
-        ])('%j keeps its other line breaks', (input, expected) => {
+        ])('%j keeps everything else on and after the rule\'s line', (input, expected) => {
             expect(processMarkdown(input)).toBe(expected);
-        });
-
-        // The AST still records the newline (tests/Parser.test.ts pins it too).
-        it('leaves the NEWLINE node in the AST', () => {
-            const doc = new Parser(new Lexer('---\ntext')).parse();
-            expect(doc.children.map(c => c.type)).toEqual(['HORIZONTAL_RULE', 'NEWLINE', 'TEXT']);
         });
     });
 

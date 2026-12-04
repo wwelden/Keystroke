@@ -63,9 +63,10 @@ $e^(i*pi) + 1 = 0$
              color: var(--accent); margin: 1.8em 0 .5em; }
         h3 { font-size: 1.25em; font-style: italic; font-weight: 400; margin: 1.2em 0 .2em; }
         h4, h5, h6 { font-size: 1em; font-weight: 600; margin: 1em 0 .2em; }
-        /* The renderer emits a <br> for a newline next to a block; blocks already
-           have margins. A rule's own newline isn't rendered, so a <br> after an
-           <hr> is a break the writer typed and stays visible. */
+        /* The renderer emits a <br> for a blank line next to a block; blocks
+           already have margins. hr is not in the first half: the + combinator
+           skips text nodes, so "hr + br" would hide the first break typed after
+           a rule, even one that follows text. */
         :is(${BLOCKS}) + br, br:has(+ :is(${BLOCKS}, hr)) { display: none; }
         code { font-family: "DM Mono", monospace; font-size: .78em; background: var(--code);
                padding: .12em .4em; border-radius: 3px; }
