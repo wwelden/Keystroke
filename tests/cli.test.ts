@@ -7,6 +7,12 @@ import { USAGE, compileFile, defaultOutputDir, main, resolveInputPath } from '..
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
+// Ways an existing output path can name the same file as another path.
+const LINK_KINDS: [string, (target: string, linkPath: string) => void][] = [
+    ['hard link', (target, linkPath) => fs.linkSync(target, linkPath)],
+    ['symlink', (target, linkPath) => fs.symlinkSync(target, linkPath)],
+];
+
 describe('CLI', () => {
     let tmpDir: string;
 
@@ -60,8 +66,80 @@ describe('CLI', () => {
             expect(fs.readFileSync(inputPath, 'utf8')).toBe('<p>keep me</p>');
         });
 
+        it.each(LINK_KINDS)('refuses to overwrite its input through an output that is a %s to it', (_kind, link) => {
+            const inputPath = path.join(tmpDir, 'notes.md');
+            fs.writeFileSync(inputPath, '# keep me\n');
+            const outputDir = path.join(tmpDir, 'out');
+            fs.mkdirSync(outputDir);
+            link(inputPath, path.join(outputDir, 'notes.html'));
+
+            expect(() => compileFile(inputPath, outputDir)).toThrow(/refusing to overwrite/);
+            expect(fs.readFileSync(inputPath, 'utf8')).toBe('# keep me\n');
+        });
+
+        it('refuses to overwrite its input through an output directory that is a symlink to its own', () => {
+            const inputPath = path.join(tmpDir, 'page.html');
+            fs.writeFileSync(inputPath, '<p>keep me</p>');
+            fs.symlinkSync(tmpDir, path.join(tmpDir, 'out'));
+
+            expect(() => compileFile(inputPath, path.join(tmpDir, 'out'))).toThrow(/refusing to overwrite/);
+            expect(fs.readFileSync(inputPath, 'utf8')).toBe('<p>keep me</p>');
+        });
+
+        it('still replaces an existing output that is a different file', () => {
+            const inputPath = path.join(tmpDir, 'notes.md');
+            fs.writeFileSync(inputPath, '# v1\n');
+            const outputDir = path.join(tmpDir, 'out');
+            compileFile(inputPath, outputDir);
+
+            fs.writeFileSync(inputPath, '# v2\n');
+            const outputPath = compileFile(inputPath, outputDir);
+
+            expect(fs.readFileSync(outputPath, 'utf8')).toBe(compile('# v2\n'));
+            expect(fs.readFileSync(inputPath, 'utf8')).toBe('# v2\n');
+        });
+
+        it.each(LINK_KINDS)('still writes through an output that is a %s to some other file', (_kind, link) => {
+            const inputPath = path.join(tmpDir, 'notes.md');
+            fs.writeFileSync(inputPath, '# Notes\n');
+            const otherPath = path.join(tmpDir, 'published.html');
+            fs.writeFileSync(otherPath, 'old');
+            const outputDir = path.join(tmpDir, 'out');
+            fs.mkdirSync(outputDir);
+            link(otherPath, path.join(outputDir, 'notes.html'));
+
+            compileFile(inputPath, outputDir);
+
+            expect(fs.readFileSync(otherPath, 'utf8')).toBe(compile('# Notes\n'));
+            expect(fs.readFileSync(inputPath, 'utf8')).toBe('# Notes\n');
+        });
+
+        it('still replaces an existing output on a filesystem that reports no inode numbers', () => {
+            const inputPath = path.join(tmpDir, 'notes.md');
+            fs.writeFileSync(inputPath, '# Notes\n');
+            const outputDir = path.join(tmpDir, 'out');
+            const outputPath = compileFile(inputPath, outputDir);
+            fs.writeFileSync(outputPath, 'stale');
+            // Spy on the real module: `import * as fs` is a read-only view of it.
+            const statSync = jest.spyOn(jest.requireActual('fs'), 'statSync').mockReturnValue({ dev: BigInt(7), ino: BigInt(0) });
+
+            compileFile(inputPath, outputDir);
+
+            expect(statSync).toHaveBeenCalledTimes(2);
+            statSync.mockRestore();
+            expect(fs.readFileSync(outputPath, 'utf8')).toBe(compile('# Notes\n'));
+            expect(fs.readFileSync(inputPath, 'utf8')).toBe('# Notes\n');
+        });
+
         it('throws when the input file does not exist', () => {
             expect(() => compileFile(path.join(tmpDir, 'missing.md'), tmpDir)).toThrow();
+        });
+
+        it('reports the missing input, not the output, when only the output exists', () => {
+            fs.writeFileSync(path.join(tmpDir, 'missing.html'), 'stale');
+
+            expect(() => compileFile(path.join(tmpDir, 'src', 'missing.md'), tmpDir)).toThrow(/ENOENT.*open.*missing\.md/);
+            expect(fs.readFileSync(path.join(tmpDir, 'missing.html'), 'utf8')).toBe('stale');
         });
     });
 
@@ -118,6 +196,17 @@ describe('CLI', () => {
             expect(fs.readFileSync(path.join(tmpDir, 'page.html'), 'utf8')).toBe('<p>keep me</p>');
         });
 
+        it.each(LINK_KINDS)('returns 1 without touching the input when the output is a %s to it', (_kind, link) => {
+            fs.writeFileSync(path.join(tmpDir, 'a.md'), '# keep me\n');
+            fs.mkdirSync(path.join(tmpDir, 'out'));
+            link(path.join(tmpDir, 'a.md'), path.join(tmpDir, 'out', 'a.html'));
+
+            expect(main(['a.md', 'out'], tmpDir)).toBe(1);
+            expect(console.error).toHaveBeenCalledWith(expect.stringContaining('refusing to overwrite'));
+            expect(console.log).not.toHaveBeenCalled();
+            expect(fs.readFileSync(path.join(tmpDir, 'a.md'), 'utf8')).toBe('# keep me\n');
+        });
+
         it('returns 1 and reports the resolved path when the file is missing', () => {
             expect(main(['missing.md'], tmpDir)).toBe(1);
             expect(console.error).toHaveBeenCalledWith(
@@ -141,6 +230,20 @@ describe('CLI', () => {
             expect(fs.readFileSync(path.join(tmpDir, 'output', 'notes.html'), 'utf8')).toBe(
                 compile('# From the bin\n')
             );
+        });
+
+        it.each(LINK_KINDS)('exits 1 and leaves the source untouched when the output is a %s to it', (_kind, link) => {
+            fs.writeFileSync(path.join(tmpDir, 'a.md'), '# keep me\n');
+            fs.mkdirSync(path.join(tmpDir, 'out'));
+            link(path.join(tmpDir, 'a.md'), path.join(tmpDir, 'out', 'a.html'));
+
+            const result = spawnSync(runtime, [script, 'a.md', 'out'], { cwd: tmpDir, encoding: 'utf8' });
+
+            expect(result.error).toBeUndefined();
+            expect(result.status).toBe(1);
+            expect(result.stdout).toBe('');
+            expect(result.stderr).toContain('refusing to overwrite');
+            expect(fs.readFileSync(path.join(tmpDir, 'a.md'), 'utf8')).toBe('# keep me\n');
         });
 
         it('exits 1 and reports the resolved path when the file is missing', () => {

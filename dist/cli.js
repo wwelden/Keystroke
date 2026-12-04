@@ -14,12 +14,34 @@ export function resolveInputPath(arg, cwd = process.cwd()) {
     return path.resolve(cwd, arg);
 }
 /**
+ * Whether writing `outputPath` would write the input file: the two are the
+ * same path, or the output already exists as a hard link or symlink to the
+ * input. An output that doesn't exist yet can only match by path.
+ */
+function isSameFile(inputPath, outputPath) {
+    if (path.resolve(outputPath) === path.resolve(inputPath)) {
+        return true;
+    }
+    // statSync follows symlinks, so one device + inode comparison covers both
+    // link kinds. BigInt stats keep 64-bit inode numbers exact. A missing
+    // input is left for the read in compileFile to report.
+    const output = fs.statSync(outputPath, { bigint: true, throwIfNoEntry: false });
+    const input = output && fs.statSync(inputPath, { bigint: true, throwIfNoEntry: false });
+    if (!input || !output) {
+        return false;
+    }
+    // Same test as Node's own fs.cp: a filesystem that reports no inode
+    // numbers (0) can't tell files apart, so it never counts as a match.
+    return Boolean(output.ino && output.dev) && input.dev === output.dev && input.ino === output.ino;
+}
+/**
  * Compiles a Markdown file to `<outputDir>/<name>.html` and returns the output path.
- * Throws instead of overwriting the input file (e.g. `keystroke page.html .`).
+ * Throws instead of overwriting the input file (e.g. `keystroke page.html .`,
+ * or an output that is a link to the input).
  */
 export function compileFile(inputPath, outputDir = defaultOutputDir()) {
     const outputPath = path.join(outputDir, `${path.basename(inputPath, path.extname(inputPath))}.html`);
-    if (path.resolve(outputPath) === path.resolve(inputPath)) {
+    if (isSameFile(inputPath, outputPath)) {
         throw new Error(`refusing to overwrite the input file with its output (${outputPath})`);
     }
     const markdownInput = fs.readFileSync(inputPath, 'utf8');
