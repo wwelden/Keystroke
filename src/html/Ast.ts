@@ -1,5 +1,6 @@
 import { Attributes, TokenType } from "./Token.js";
 import { trimSpace } from "./strings.js";
+import { renderFlow } from "./flow.js";
 
 // Base interface for all HTML AST nodes
 export interface Node {
@@ -86,6 +87,29 @@ export class HTMLNode implements Node {
     }
 }
 
+// As renderChildrenLaTeX, for an element whose content starts a paragraph, or
+// continues its parent's line when `lineOpen`
+function renderFlowChildren(node: HTMLNode, lineOpen: boolean = false): string {
+    if (node.children.length === 0) {
+        return escapeLaTeX(node.content);
+    }
+    return renderFlow(node.children, "", renderFlowChild, lineOpen);
+}
+
+// A <p> after text in a list item or quote does not start a LaTeX paragraph,
+// so it is told whether its first <br> has a line to end
+function renderFlowChild(node: Node, lineOpen: boolean): string {
+    return node instanceof ParagraphNode ? renderParagraph(node, lineOpen) : node.renderLaTeX();
+}
+
+function renderParagraph(node: ParagraphNode, lineOpen: boolean): string {
+    const content = renderFlowChildren(node, lineOpen);
+    if (trimSpace(content) === "") {
+        return "";
+    }
+    return "\n" + content + "\n";
+}
+
 // Root HTML document
 export class DocumentNode extends HTMLNode {
     constructor(children: Node[] = []) {
@@ -103,11 +127,7 @@ export class DocumentNode extends HTMLNode {
         result += "\\usepackage{array}\n";    // for tables
         result += "\\begin{document}\n\n";
 
-        for (const child of this.children) {
-            result += child.renderLaTeX();
-            result += "\n";
-        }
-
+        result += renderFlow(this.children, "\n");
         result += "\\end{document}";
         return result;
     }
@@ -162,11 +182,7 @@ export class ParagraphNode extends HTMLNode {
     }
 
     renderLaTeX(): string {
-        const content = this.renderChildrenLaTeX();
-        if (trimSpace(content) === "") {
-            return "";
-        }
-        return "\n" + content + "\n";
+        return renderParagraph(this, false);
     }
 }
 
@@ -285,7 +301,7 @@ export class ListItemNode extends HTMLNode {
     }
 
     renderLaTeX(): string {
-        return "\\item " + this.renderChildrenLaTeX() + "\n";
+        return "\\item " + renderFlowChildren(this) + "\n";
     }
 }
 
@@ -389,7 +405,7 @@ export class BlockquoteNode extends HTMLNode {
     }
 
     renderLaTeX(): string {
-        return "\\begin{quote}\n" + this.renderChildrenLaTeX() + "\n\\end{quote}\n";
+        return "\\begin{quote}\n" + renderFlowChildren(this) + "\n\\end{quote}\n";
     }
 }
 
@@ -473,12 +489,28 @@ export class TableCellNode extends HTMLNode {
     }
 
     renderLaTeX(): string {
-        const content = this.renderChildrenLaTeX();
+        const content = this.children.some(child => child instanceof BreakNode)
+            ? renderStackedLines(this.children)
+            : this.renderChildrenLaTeX();
         if (this.isHeader) {
             return "\\textbf{" + content + "}";
         }
         return content;
     }
+}
+
+// A \\ in a table cell would end the row, so a cell with line breaks stacks its
+// lines in a one-column tabular of its own
+function renderStackedLines(children: Node[]): string {
+    const lines = [""];
+    for (const child of children) {
+        if (child instanceof BreakNode) {
+            lines.push("");
+        } else {
+            lines[lines.length - 1] += child.renderLaTeX();
+        }
+    }
+    return "\\begin{tabular}[t]{@{}l@{}}" + lines.join("\\\\") + "\\end{tabular}";
 }
 
 // BR tags
