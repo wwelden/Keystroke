@@ -62,21 +62,27 @@ class FakeElement {
     closest() { return null; }
 }
 
-/** localStorage whose writes can be made to throw, like a full or blocked store. */
+/** localStorage that can be made to throw: on writes like a full store, or on everything like a blocked one. */
 class FakeStorage {
     failWrites = false;
+    blocked = false;
     private items = new Map<string, string>();
-    getItem(key: string) { return this.items.get(key) ?? null; }
+    getItem(key: string) {
+        if (this.blocked) throw new Error('SecurityError');
+        return this.items.get(key) ?? null;
+    }
     setItem(key: string, value: string) {
+        if (this.blocked) throw new Error('SecurityError');
         if (this.failWrites) throw new Error('QuotaExceededError');
         this.items.set(key, String(value));
     }
 }
 
-function loadPlayground(options: { draft?: string; failWrites?: boolean } = {}) {
+function loadPlayground(options: { draft?: string; failWrites?: boolean; blocked?: boolean } = {}) {
     const storage = new FakeStorage();
     if (options.draft !== undefined) storage.setItem(DRAFT_KEY, options.draft);
     storage.failWrites = options.failWrites ?? false;
+    storage.blocked = options.blocked ?? false;
 
     const elements = new Map<string, FakeElement>();
     const byId = (id: string) => {
@@ -115,12 +121,17 @@ function loadPlayground(options: { draft?: string; failWrites?: boolean } = {}) 
         saveState: byId('save-state'),
         /** Type into the editor and let the pending animation frame recompile. */
         type(text: string) {
-            editor.value = text;
-            editor.dispatch('input');
+            this.typeWithoutFrame(text);
             const run = frame;
             frame = null;
             run?.();
         },
+        /** Type into the editor, leaving the recompile waiting for its animation frame. */
+        typeWithoutFrame(text: string) {
+            editor.value = text;
+            editor.dispatch('input');
+        },
+        hasPendingFrame: () => frame !== null,
         /** Pick an entry from the sample menu ('draft' is "Your draft"). */
         pick(name: string) {
             sample.value = name;
@@ -177,6 +188,15 @@ describe('playground draft status', () => {
         expect(page.saveState.textContent).toBe(SAVE_FAILED);
     });
 
+    test('reports a failure when storage is blocked for reads and writes', () => {
+        const page = loadPlayground({ blocked: true });
+        expect(page.saveState.textContent).toBe(NOT_SAVED_YET);
+
+        page.type('never stored');
+
+        expect(page.saveState.textContent).toBe(SAVE_FAILED);
+    });
+
     test('reports a failure for a draft restored from an earlier visit', () => {
         const page = loadPlayground({ draft: 'from last time', failWrites: true });
         expect(page.saveState.textContent).toBe(SAVED);
@@ -214,6 +234,21 @@ describe('playground draft status', () => {
         expect(page.saveState.textContent).toBe(SAMPLE);
     });
 
+    test('saves an edit still waiting for its frame before a sample replaces the text', () => {
+        const page = loadPlayground();
+        page.type('first');
+        page.storage.failWrites = true;
+        page.type('first, then more');
+        page.storage.failWrites = false;
+        page.typeWithoutFrame('first, then more, and more');
+
+        page.pick('math');
+
+        expect(page.hasPendingFrame()).toBe(false);
+        expect(page.storage.getItem(DRAFT_KEY)).toBe('first, then more, and more');
+        expect(page.saveState.textContent).toBe(SAMPLE);
+    });
+
     test('drops the failure once the stored draft is loaded again', () => {
         const page = loadPlayground();
         page.type('first');
@@ -240,5 +275,34 @@ describe('playground draft status', () => {
         expect(page.saveState.textContent).toBe(NOT_SAVED_YET);
         page.type('lists, edited');
         expect(page.saveState.textContent).toBe(SAVE_FAILED);
+    });
+
+    // A failed save stays pending and is tried again later. These two check that the
+    // retry can only ever write the user's own unsaved draft edit, never a sample.
+    test('never saves an unedited sample after a failed first save', () => {
+        const page = loadPlayground({ failWrites: true });
+        page.type('never stored');
+        page.pick('lists');
+        page.storage.failWrites = false;
+
+        page.pick('math');
+
+        expect(page.storage.getItem(DRAFT_KEY)).toBeNull();
+        expect(page.saveState.textContent).toBe(NOT_SAVED_YET);
+    });
+
+    test('never overwrites the stored draft with sample edits after a failed save', () => {
+        const page = loadPlayground();
+        page.type('first');
+        page.storage.failWrites = true;
+        page.type('first, then more');
+        page.pick('math');
+        page.storage.failWrites = false;
+
+        page.type('scratch edit to the math sample');
+        page.pick('lists');
+
+        expect(page.storage.getItem(DRAFT_KEY)).toBe('first');
+        expect(page.saveState.textContent).toBe(SAMPLE);
     });
 });
