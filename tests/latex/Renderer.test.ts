@@ -217,6 +217,81 @@ describe('latex Renderer', () => {
         }
     });
 
+    describe('default link styles (#141)', () => {
+        /** Declarations of the first rule whose selector is exactly `selector`. */
+        function declarations(css: string, selector: string): Record<string, string> {
+            const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const rule = new RegExp('(?:^|})\\s*' + escaped + '\\s*{([^}]*)}').exec(css);
+            if (!rule) throw new Error('no rule for ' + selector);
+            const result: Record<string, string> = {};
+            for (const declaration of rule[1].split(';')) {
+                const colon = declaration.indexOf(':');
+                if (colon === -1) continue;
+                result[declaration.slice(0, colon).trim()] = declaration.slice(colon + 1).trim();
+            }
+            return result;
+        }
+
+        /** WCAG 2.x relative luminance of a `#rrggbb` or `#rgb` colour. */
+        function luminance(hex: string): number {
+            const digits = hex.length === 4 ? hex.slice(1).replace(/./g, '$&$&') : hex.slice(1);
+            const [red, green, blue] = [0, 2, 4].map((start) => {
+                const channel = parseInt(digits.slice(start, start + 2), 16) / 255;
+                return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        }
+
+        function contrast(first: string, second: string): number {
+            const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+            return (lighter + 0.05) / (darker + 0.05);
+        }
+
+        it('the contrast helper matches known WCAG ratios', () => {
+            expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
+            expect(contrast('#fff', '#000')).toBeCloseTo(21, 5);
+            expect(contrast('#767676', '#ffffff')).toBeCloseTo(4.54, 2);
+            // The colour the stylesheet used before the fix.
+            expect(contrast('#3498db', '#ffffff')).toBeCloseTo(3.15, 2);
+        });
+
+        it('link colour reaches WCAG AA contrast on white', () => {
+            const css = getDefaultCSS();
+            const color = declarations(css, 'a').color;
+            expect(color).toMatch(/^#[0-9a-f]{6}$/i);
+            expect(css).not.toContain('#3498db');
+            expect(contrast(color, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it('link colour reaches WCAG AA contrast on every background the stylesheet sets', () => {
+            const css = getDefaultCSS();
+            const color = declarations(css, 'a').color;
+            const backgrounds = [...css.matchAll(/background-color:\s*(#[0-9a-f]{3,6})\s*;/gi)].map(
+                (match) => match[1]
+            );
+            // Table headers, striped rows, blockquotes and code blocks.
+            expect(backgrounds.length).toBeGreaterThanOrEqual(5);
+            for (const background of backgrounds) {
+                expect([background, contrast(color, background) >= 4.5]).toEqual([background, true]);
+            }
+        });
+
+        it('links are underlined without hover, and still underlined on hover', () => {
+            const css = getDefaultCSS();
+            expect(declarations(css, 'a')['text-decoration']).toBe('underline');
+            expect(declarations(css, 'a:hover')['text-decoration']).toBe('underline');
+        });
+
+        it('custom CSS still comes after the default link rule, so overrides win', () => {
+            const customCSS = 'a { color: #000; text-decoration: none; }';
+            const html = r.renderWithOptions(contentDoc(), { includeStyle: true, customCSS });
+            const defaultRule = html.indexOf(getDefaultCSS());
+            expect(defaultRule).toBeGreaterThan(-1);
+            expect(html.indexOf(customCSS)).toBeGreaterThan(defaultRule + getDefaultCSS().length - 1);
+            expect(html.indexOf(customCSS)).toBeLessThan(html.indexOf('</style>'));
+        });
+    });
+
     it.each([
         ['normal text', 'normal text'],
         ['text & symbols', 'text &amp; symbols'],
