@@ -22,7 +22,6 @@ import {
     StrikethroughNode,
     InlineCodeNode,
     CodeBlockNode,
-    IllegalNode,
     NewlineNode,
     DocumentNode,
     SpaceNode,
@@ -48,6 +47,9 @@ export class Parser {
     private peekToken: Token;
     private peekNextToken: Token;
     private errors: string[];
+    // True once hasClosing has found no `)` on the rest of the current line,
+    // so later script groups on the line don't scan it again.
+    private noClosingParenthesis = false;
 
     constructor(lexer: Lexer, currentToken: Token = NO_TOKEN, peekToken: Token = NO_TOKEN, peekNextToken: Token = NO_TOKEN) {
         this.lexer = lexer;
@@ -70,6 +72,7 @@ export class Parser {
     }
 
     private nextToken(): void {
+        if (this.currentToken.type === TokenType.NEWLINE) this.noClosingParenthesis = false;
         this.currentToken = this.peekToken;
         this.peekToken = this.peekNextToken;
         this.peekNextToken = this.lexer.nextToken();
@@ -118,10 +121,7 @@ export class Parser {
         this.nextToken(); // Move past header token
 
         while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
-            const node = this.parseInlineNode();
-            if (node) {
-                header.children.push(node);
-            }
+            header.children.push(this.parseInlineNode());
         }
 
         return header;
@@ -235,11 +235,12 @@ export class Parser {
 
     /**
      * Parses one inline construct inside a container (heading, blockquote,
-     * emphasis, checklist item). Leaves currentToken on the first token it did
-     * not consume. Returns null for tokens with no inline meaning, which are
-     * skipped. Callers stop on their own closing delimiter before calling this.
+     * emphasis). Leaves currentToken on the first token it did
+     * not consume. Tokens with no inline meaning (`]`, `{`, `}`) are kept as
+     * their literal text, as in parseLineInline. Callers stop on their own
+     * closing delimiter before calling this.
      */
-    private parseInlineNode(closer: TokenType = TokenType.NEWLINE): MarkdownNode | null {
+    private parseInlineNode(closer: TokenType = TokenType.NEWLINE): MarkdownNode {
         switch (this.currentToken.type) {
             case TokenType.SPACE: {
                 const space = new SpaceNode(this.currentToken);
@@ -250,13 +251,6 @@ export class Parser {
                 const tab = new TabNode(this.currentToken);
                 this.nextToken();
                 return tab;
-            }
-            case TokenType.TEXT:
-            case TokenType.LEFT_PARENTHESIS:
-            case TokenType.RIGHT_PARENTHESIS: {
-                const text = this.parseText();
-                this.nextToken();
-                return text;
             }
             case TokenType.BOLD:
                 return this.parseBold();
@@ -277,9 +271,15 @@ export class Parser {
                 this.nextToken();
                 return dollar;
             }
-            default:
+            case TokenType.SUPERSCRIPT:
+                return this.parseSuperscript(closer);
+            case TokenType.SUBSCRIPT:
+                return this.parseSubscript(closer);
+            default: {
+                const text = this.parseText();
                 this.nextToken();
-                return null;
+                return text;
+            }
         }
     }
 
@@ -288,19 +288,33 @@ export class Parser {
      * `closer`, the end of the line or EOF. Rewinds the lexer.
      */
     private hasClosingMath(closer: TokenType): boolean {
+        return this.hasClosing(TokenType.MATH, closer);
+    }
+
+    // True when a `target` token follows currentToken before `closer`, the
+    // end of the line or EOF. Rewinds the lexer.
+    private hasClosing(target: TokenType, closer: TokenType): boolean {
         const ends = (tok: Token) =>
             tok.type === closer || tok.type === TokenType.NEWLINE || tok.type === TokenType.EOF;
         for (const tok of [this.peekToken, this.peekNextToken]) {
-            if (tok.type === TokenType.MATH) return true;
+            if (tok.type === target) return true;
             if (ends(tok)) return false;
         }
         const state = this.lexer.saveState();
         let tok = this.lexer.nextToken();
-        while (tok.type !== TokenType.MATH && !ends(tok)) {
+        while (tok.type !== target && !ends(tok)) {
             tok = this.lexer.nextToken();
         }
         this.lexer.restoreState(state);
-        return tok.type === TokenType.MATH;
+        return tok.type === target;
+    }
+
+    // True when the ( at currentToken has its ) later on the line.
+    private hasClosingParenthesis(): boolean {
+        if (this.noClosingParenthesis) return false;
+        const found = this.hasClosing(TokenType.RIGHT_PARENTHESIS, TokenType.NEWLINE);
+        this.noClosingParenthesis = !found;
+        return found;
     }
 
     private parseBlockquote(): BlockquoteNode {
@@ -313,10 +327,7 @@ export class Parser {
         }
 
         while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
-            const node = this.parseInlineNode();
-            if (node) {
-                blockquote.children.push(node);
-            }
+            blockquote.children.push(this.parseInlineNode());
         }
 
         return blockquote;
@@ -378,10 +389,7 @@ export class Parser {
         this.nextToken(); // Move past opening **
 
         while (!this.currentTokenIs(TokenType.BOLD) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            const node = this.parseInlineNode(TokenType.BOLD);
-            if (node) {
-                bold.children.push(node);
-            }
+            bold.children.push(this.parseInlineNode(TokenType.BOLD));
         }
 
         if (this.currentTokenIs(TokenType.BOLD)) {
@@ -398,10 +406,7 @@ export class Parser {
         this.nextToken(); // Move past opening _ or *
 
         while (!this.currentTokenIs(TokenType.ITALIC) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            const node = this.parseInlineNode(TokenType.ITALIC);
-            if (node) {
-                italic.children.push(node);
-            }
+            italic.children.push(this.parseInlineNode(TokenType.ITALIC));
         }
 
         if (this.currentTokenIs(TokenType.ITALIC)) {
@@ -418,10 +423,7 @@ export class Parser {
         this.nextToken(); // Move past opening ~~
 
         while (!this.currentTokenIs(TokenType.STRIKETHROUGH) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            const node = this.parseInlineNode(TokenType.STRIKETHROUGH);
-            if (node) {
-                strikethrough.children.push(node);
-            }
+            strikethrough.children.push(this.parseInlineNode(TokenType.STRIKETHROUGH));
         }
 
         if (this.currentTokenIs(TokenType.STRIKETHROUGH)) {
@@ -483,14 +485,14 @@ export class Parser {
 
         return math;
     }
-    private parseSuperscript(): SuperscriptNode {
+    private parseSuperscript(closer: TokenType = TokenType.NEWLINE): SuperscriptNode {
         const marker = this.currentToken;
-        const superscriptText = this.parseScriptOperand(TokenType.SUPERSCRIPT);
+        const superscriptText = this.parseScriptOperand(TokenType.SUPERSCRIPT, closer);
         return new SuperscriptNode(marker, superscriptText);
     }
-    private parseSubscript(): SubscriptNode {
+    private parseSubscript(closer: TokenType = TokenType.NEWLINE): SubscriptNode {
         const marker = this.currentToken;
-        const subscriptText = this.parseScriptOperand(TokenType.SUBSCRIPT);
+        const subscriptText = this.parseScriptOperand(TokenType.SUBSCRIPT, closer);
         return new SubscriptNode(marker, subscriptText);
     }
 
@@ -503,9 +505,11 @@ export class Parser {
      * The operand ends where that pattern does, so `x^2+y` is
      * `x<sup>2</sup>+y` and `x^2+y^2` has two scripts; the rest of the text
      * token stays for the caller. A marker right after the operand closes the
-     * paired form: `x^2^`, `H~2~O`.
+     * paired form: `x^2^`, `H~2~O`. A group runs to its `)`, even past the
+     * enclosing container's `closer`: `*e^(i*pi)*`. An unclosed group ends at
+     * the `closer` or the line's end, so `**x^(a** y` closes its bold.
      */
-    private parseScriptOperand(marker: TokenType): string {
+    private parseScriptOperand(marker: TokenType, closer: TokenType): string {
         let text = '';
         this.nextToken(); // Move past ^ or ~
 
@@ -515,12 +519,16 @@ export class Parser {
             text = '-';
             this.nextToken();
         } else if (this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) {
+            if (closer !== TokenType.NEWLINE && this.hasClosingParenthesis()) {
+                closer = TokenType.NEWLINE;
+            }
             // Handle parentheses content like ^(98+13)
             text += this.currentToken.literal; // Add opening (
             this.nextToken();
 
             // Collect everything until closing parenthesis
-            while (!this.currentTokenIs(TokenType.RIGHT_PARENTHESIS) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
+            while (!this.currentTokenIs(TokenType.RIGHT_PARENTHESIS) && !this.currentTokenIs(closer) &&
+                !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
                 text += this.currentToken.literal;
                 this.nextToken();
             }
@@ -684,7 +692,8 @@ export class Parser {
                     consumedOwnTokens = true;
                     break;
                 default:
-                    node = new IllegalNode(this.currentToken);
+                    // `]`, `{` and `}` have no meaning here: keep them as text
+                    node = this.parseText();
                     break;
             }
 
