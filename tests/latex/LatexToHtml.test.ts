@@ -311,6 +311,23 @@ describe('LaTeX to HTML content loss (#25)', () => {
         expect(latexToHtmlBodyOnly('one\ntwo')).toBe('one two');
     });
 
+    // #132: '\0' is the lexer's end-of-input mark, so a NUL in the source
+    // used to end the document there. It now reads as U+FFFD, as in Markdown.
+    it('keeps the text after a NUL character, as U+FFFD', () => {
+        expect(latexToHtmlBodyOnly('before\0after')).toBe('before\uFFFDafter');
+        expect(latexToHtmlBodyOnly('\0a\0\0b\0')).toBe('\uFFFDa\uFFFD\uFFFDb\uFFFD');
+    });
+
+    it('keeps the text after a NUL inside an argument, math, a comment or verbatim', () => {
+        expect(latexToHtmlBodyOnly('\\textbf{a\0b} after')).toBe('<strong>a\uFFFDb</strong> after');
+        expect(latexToHtmlBodyOnly('$x\0y$ after')).toBe('<span class="math-inline"><code>x\uFFFDy</code></span> after');
+        expect(latexToHtmlBodyOnly('% note\0more\nafter')).toBe('<!-- % note\uFFFDmore -->\nafter');
+        expect(latexToHtmlBodyOnly('\\begin{verbatim}\na\0b\n\\end{verbatim}\nafter')).toBe(
+            '<pre><code>a\uFFFDb</code></pre>\nafter',
+        );
+        expect(latexToHtmlBodyOnly('\\section{T\0i} after')).toBe('<h1>T\uFFFDi</h1>\nafter');
+    });
+
     it('keeps whitespace just inside an argument\'s braces', () => {
         expect(latexToHtmlBodyOnly('\\textbf{one }two')).toBe('<strong>one</strong> two');
         expect(latexToHtmlBodyOnly('one\\textbf{ two}')).toBe('one <strong>two</strong>');
