@@ -387,8 +387,9 @@ describe('latex Parser', () => {
             // Small fixed-seed generator, so a failure names a reproducible input.
             let seed = 121;
             const next = (n: number): number => {
-                seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-                return seed % n;
+                // Math.imul keeps the product exact; the high bits are the well-mixed ones
+                seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+                return (seed >>> 16) % n;
             };
 
             let skippedScans = 0;
