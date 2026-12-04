@@ -197,6 +197,7 @@ describe('htmlToLatexBodyOnly preserves content', () => {
     expect(htmlToLatexBodyOnly('<p>before\0after</p>')).toBe('beforeafter');
     expect(htmlToLatexBodyOnly('<p>a\0</p><p>b\0\0c</p>\0<p>d</p>')).toBe('a\n\n\nbc\n\n\nd');
     expect(htmlToLatexBodyOnly('\0<p>x</p>')).toBe('x');
+    expect(htmlToLatexBodyOnly('\0')).toBe('');
   });
 
   it('keeps the text after a NUL inside a tag, a comment, an entity or <pre>', () => {

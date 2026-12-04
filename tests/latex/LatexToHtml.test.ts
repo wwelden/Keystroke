@@ -319,9 +319,11 @@ describe('LaTeX to HTML content loss (#25)', () => {
 
     it('keeps the text after a NUL inside an argument, math, a comment or verbatim', () => {
         expect(latexToHtmlBodyOnly('\\textbf{a\0b} after')).toBe('<strong>a\uFFFDb</strong> after');
-        expect(latexToHtmlBodyOnly('$x\0y$ after')).toContain('after');
-        expect(latexToHtmlBodyOnly('% note\0more\nafter')).toContain('after');
-        expect(latexToHtmlBodyOnly('\\begin{verbatim}\na\0b\n\\end{verbatim}\nafter')).toContain('after');
+        expect(latexToHtmlBodyOnly('$x\0y$ after')).toBe('<span class="math-inline"><code>x\uFFFDy</code></span> after');
+        expect(latexToHtmlBodyOnly('% note\0more\nafter')).toBe('<!-- % note\uFFFDmore -->\nafter');
+        expect(latexToHtmlBodyOnly('\\begin{verbatim}\na\0b\n\\end{verbatim}\nafter')).toBe(
+            '<pre><code>a\uFFFDb</code></pre>\nafter',
+        );
         expect(latexToHtmlBodyOnly('\\section{T\0i} after')).toBe('<h1>T\uFFFDi</h1>\nafter');
     });
 
