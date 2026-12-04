@@ -144,14 +144,56 @@ describe('htmlToLatexBodyOnly preserves content', () => {
     ['<p>a <span>b</span> c</p>', 'a b c'],
     ['<p>x<!-- note -->y</p>', 'xy'],
     ['<p>x<!-- a > b -->y</p>', 'xy'],
-    ['<p>1 < 2 and more</p><p>next</p>', '1 < 2 and more\n\n\nnext'],
+    ['<p>1 < 2 and more</p><p>next</p>', '1 \\textless{} 2 and more\n\n\nnext'],
     ['<p>a&nbsp;b</p>', 'a\u00A0b'],
     ['<p>AT&T rocks</p>', 'AT\\&T rocks'],
     ['<p>AT&T &amp; B</p>', 'AT\\&T \\& B'],
     ['<p>&&amp;</p>', '\\&\\&'],
-    ['<p>&lt;/p&gt; after</p>', '</p> after'],
+    ['<p>&lt;/p&gt; after</p>', '\\textless{}/p\\textgreater{} after'],
   ])('%j -> %j', (input, expected) => {
     expect(htmlToLatexBodyOnly(input)).toBe(expected);
+  });
+
+  // #131: a raw < > or | in text prints as ¡ ¿ — under pdfLaTeX's default OT1
+  // font encoding, so text gets the commands, which print right in any engine
+  it.each([
+    ['<p>1 &lt; 2 &gt; 0</p>', '1 \\textless{} 2 \\textgreater{} 0'],
+    ['<p>a | b</p>', 'a \\textbar{} b'],
+    ['<p>a&#124;b &#60;c&#62;</p>', 'a\\textbar{}b \\textless{}c\\textgreater{}'],
+    ['<p>{&lt;} \\&gt;</p>', '\\{\\textless{}\\} \\textbackslash \\textgreater{}'],
+    ['<h2>a < b</h2>', '\\subsection{a \\textless{} b}'],
+    ['<p><b>x &gt; y</b> | <i>z</i></p>', '\\textbf{x \\textgreater{} y} \\textbar{} \\textit{z}'],
+    ['<ul><li>a &lt; b</li></ul>', '\\begin{itemize}\n\\item a \\textless{} b\n\\end{itemize}'],
+    ['<a href="x">a &gt; b</a>', '\\href{x}{a \\textgreater{} b}'],
+    [
+      '<table><tr><th>a|b</th><td>&lt;c&gt;</td></tr></table>',
+      '\\begin{tabular}{ll}\n\\toprule\n\\textbf{a\\textbar{}b} & \\textless{}c\\textgreater{} \\\\\n\\midrule\n\\bottomrule\n\\end{tabular}',
+    ],
+  ])('writes < > | in text as LaTeX commands: %j', (input, expected) => {
+    expect(htmlToLatexBodyOnly(input)).toBe(expected);
+  });
+
+  // Typewriter fonts have < > | in every encoding, so inline code already
+  // printed them right; the commands would swap in glyphs from the math fonts
+  it.each([
+    ['<p><code>a | b &lt; c &gt; d</code></p>', '\\texttt{a | b < c > d}'],
+    ['<p><code>x <b>&lt; y</b></code></p>', '\\texttt{x \\textbf{< y}}'],
+    ['<p>a &lt; <code>b &lt; c</code> &lt; d</p>', 'a \\textless{} \\texttt{b < c} \\textless{} d'],
+    ['<p><code>50% {a_b} &lt;</code></p>', '\\texttt{50\\% \\{a\\_b\\} <}'],
+  ])('keeps < > | as written in inline code: %j', (input, expected) => {
+    expect(htmlToLatexBodyOnly(input)).toBe(expected);
+  });
+
+  it('keeps < > | as written where LaTeX reads them verbatim', () => {
+    expect(htmlToLatexBodyOnly('<pre>if (a &lt; b || c &gt; d) {}</pre>')).toBe(
+      '\\begin{lstlisting}\nif (a < b || c > d) {}\n\\end{lstlisting}',
+    );
+    expect(htmlToLatexBodyOnly('<pre><code>a | b</code> &lt;T&gt;</pre>')).toBe(
+      '\\begin{lstlisting}\na | b <T>\n\\end{lstlisting}',
+    );
+    expect(htmlToLatexBodyOnly('<a href="https://example.com/?q=a|b&lt;c&gt;">x</a>')).toBe(
+      '\\href{https://example.com/?q=a|b<c>}{x}',
+    );
   });
 
   it('keeps whitespace inside <pre>', () => {
@@ -529,7 +571,7 @@ describe('htmlToLatexBodyOnly skips script, style and title content', () => {
 
   it('keeps text after a comment or escaped text that mentions the tags', () => {
     expect(htmlToLatexBodyOnly('<!-- <script> --><p>hi</p>')).toBe('hi');
-    expect(htmlToLatexBodyOnly('<p>a &lt;style&gt; b &lt;/style&gt; c</p>')).toBe('a <style> b </style> c');
+    expect(htmlToLatexBodyOnly('<p>a &lt;style&gt; b &lt;/style&gt; c</p>')).toBe('a \\textless{}style\\textgreater{} b \\textless{}/style\\textgreater{} c');
   });
 });
 

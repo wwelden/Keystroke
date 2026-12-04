@@ -134,9 +134,27 @@ describe('html AST', () => {
       ['Text with ~ tilde', 'Text with \\textasciitilde  tilde'],
       ['Text with { brace', 'Text with \\{ brace'],
       ['Text with } brace', 'Text with \\} brace'],
+      ['Text with < less', 'Text with \\textless{} less'],
+      ['Text with > greater', 'Text with \\textgreater{} greater'],
+      ['Text with | bar', 'Text with \\textbar{} bar'],
       ['Text with \\ backslash', 'Text with \\textbackslash  backslash'],
     ])('escapes %j', (input, expected) => {
       expect(new TextNode(input).renderLaTeX()).toBe(expected);
+    });
+
+    it('keeps < > | as written inside CodeNode only', () => {
+      expect(new CodeNode('a < b | c > d', '', {}).renderLaTeX()).toBe('\\texttt{a < b | c > d}');
+      const code = new CodeNode('', '', {});
+      code.children = [new TextNode('x < '), new FormattingNode('b', 'y | z', {})];
+      expect(code.renderLaTeX()).toBe('\\texttt{x < \\textbf{y | z}}');
+      expect(new TextNode('a < b').renderLaTeX()).toBe('a \\textless{} b');
+    });
+
+    it('escapes < > | again after a CodeNode child fails to render', () => {
+      const code = new CodeNode('', '', {});
+      code.children = [{ tokenLiteral: () => '', toString: () => '', renderLaTeX: () => { throw new Error('boom'); } }];
+      expect(() => code.renderLaTeX()).toThrow('boom');
+      expect(new TextNode('a | b').renderLaTeX()).toBe('a \\textbar{} b');
     });
   });
 
