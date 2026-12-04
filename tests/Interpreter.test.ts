@@ -33,6 +33,48 @@ describe('Markdown Interpreter', () => {
         });
     });
 
+    // Regression for #107: a run of `_` with a letter or digit on both sides
+    // is literal (CommonMark's intraword rule), not an italic delimiter.
+    describe('Intraword underscores (#107)', () => {
+        it.each([
+            'see file_name.txt here',
+            'my_var_name',
+            'see file_name.txt and my_var_name',
+            'https://ex.com/a_b ok',
+            'a__b',
+            'a___b',
+            '1_000_000',
+            'café_au_lait',
+            'ｆｕｌｌ_ｗｉｄｔｈ',
+            '𝑥_𝑦',
+            'é_é',
+        ])('keeps %j literal', (input) => {
+            expect(processMarkdown(input)).toBe(input);
+        });
+
+        it.each([
+            ['_a_', '<i>a</i>'],
+            ['_a_ b', '<i>a</i> b'],
+            ['a _b_ c', 'a <i>b</i> c'],
+            ['__a__', '<i>a</i>'],
+            ['(_a_)', '(<i>a</i>)'],
+            // Only the underscores inside the word are literal.
+            ['_snake_case_', '<i>snake_case</i>'],
+            ['**my_var**', '<b>my_var</b>'],
+            ['# my_var', '<h1>my_var</h1>\n'],
+            ['- my_var', '<ul><li>my_var</li>\n</ul>\n'],
+            ['> my_var', '<blockquote>my_var</blockquote>\n'],
+            ['x^a_b', 'x<sup>a</sup>_b'],
+        ])('%j renders %j', (input, expected) => {
+            expect(processMarkdown(input)).toBe(expected);
+        });
+
+        // An underscore that touches a word on one side only is still a delimiter.
+        it.each(['_a', 'a_', 'a_ b', 'a _b', 'a\\_b', '._a'])('%j still opens italics', (input) => {
+            expect(processMarkdown(input)).toContain('<i>');
+        });
+    });
+
     // Regression for #23: lists group their items, strip markers, and parse
     // inline content.
     describe('Lists', () => {

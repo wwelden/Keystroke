@@ -16,6 +16,7 @@ export declare class Lexer {
     private readText;
     nextToken(): Token;
     private readRun;
+    private readIntrawordUnderscores;
     private isMarkerAsText;
     private readFencedCode;
     private readToken;
