@@ -208,8 +208,8 @@ tr:nth-child(even) {
 }
 
 a {
-    color: #3498db;
-    text-decoration: none;
+    color: #1f6fb2;
+    text-decoration: underline;
 }
 
 a:hover {
