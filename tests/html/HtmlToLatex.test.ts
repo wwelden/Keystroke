@@ -13,6 +13,7 @@ import {
   codeToTexttt,
   linkToHref,
 } from '../../src/html';
+import { latexToHtml } from '../../src/latex';
 
 describe('htmlToLatex', () => {
   it('converts a header', () => {
@@ -244,5 +245,79 @@ describe('htmlToLatexBodyOnly with malformed HTML', () => {
     expect(htmlToLatexBodyOnly('<ul>stray<li>a</li></ul>')).toBe(
       '\\begin{itemize}\n\\item stray\n\\item a\n\\end{itemize}',
     );
+  });
+});
+
+// #119: <script>, <style> and <title> hold code and the page name, not document text
+describe('htmlToLatexBodyOnly skips script, style and title content', () => {
+  it('drops <style> and <script> content', () => {
+    expect(htmlToLatexBodyOnly('<style>body{color:red}</style><script>alert(1)</script><p>hi</p>')).toBe('hi');
+  });
+
+  it('converts a latexToHtml page back without its CSS or title', () => {
+    expect(htmlToLatexBodyOnly(latexToHtml('\\section{Hi}'))).toBe('\\section{Hi}');
+  });
+
+  it('keeps an entity-escaped <script> inside <pre>', () => {
+    expect(htmlToLatexBodyOnly('<pre>&lt;script&gt;alert(1)&lt;/script&gt;</pre>')).toBe(
+      '\\begin{lstlisting}\n<script>alert(1)</script>\n\\end{lstlisting}',
+    );
+  });
+
+  it('drops <title> and the rest of the head', () => {
+    expect(
+      htmlToLatexBodyOnly(
+        '<html><head><meta charset="utf-8"><title>My page</title><link rel="stylesheet" href="a.css"></head>' +
+          '<body><p>hi</p></body></html>',
+      ),
+    ).toBe('hi');
+  });
+
+  it('does not read tags inside the skipped content as tags', () => {
+    expect(htmlToLatexBodyOnly('<script>if (a < b) document.write("<p>no</p>")</script><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<title>The <script> tag</title><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<style>a > b { content: "</p>" }</style><p>hi</p>')).toBe('hi');
+  });
+
+  it('matches the closing tag case-insensitively, with attributes and spacing', () => {
+    expect(htmlToLatexBodyOnly('<SCRIPT type="text/javascript">alert(1)</Script\n><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<Style media="print">p{}</STYLE ><p>hi</p>')).toBe('hi');
+  });
+
+  it('does not end the content at a longer tag name', () => {
+    expect(htmlToLatexBodyOnly('<script>a</scripts>b</script><p>hi</p>')).toBe('hi');
+  });
+
+  it('keeps the rest of the document when the closing tag is missing', () => {
+    expect(htmlToLatexBodyOnly('<p>The <title> element names the page</p><p>second</p>')).toBe(
+      htmlToLatexBodyOnly('<p>The <x> element names the page</p><p>second</p>'),
+    );
+    expect(htmlToLatexBodyOnly('<p>Use <style> for CSS.</p><h1>Next</h1>')).toBe('Use  for CSS.\n\n\\section{Next}');
+    expect(htmlToLatexBodyOnly('<style>a{}</style><p>one</p><style>b{}<p>two</p>')).toContain('two');
+  });
+
+  it('skips the content inside a paragraph, list and table too', () => {
+    expect(htmlToLatexBodyOnly('<p>a<script>x()</script>b</p>')).toBe('ab');
+    expect(htmlToLatexBodyOnly('<ul><script>x()</script><li>a</li></ul>')).toBe(
+      '\\begin{itemize}\n\\item a\n\\end{itemize}',
+    );
+    expect(htmlToLatexBodyOnly('<table><style>td{}</style><tr><td>1</td></tr></table>')).toBe(
+      htmlToLatexBodyOnly('<table><tr><td>1</td></tr></table>'),
+    );
+  });
+
+  it('keeps the content of elements whose names only start with script, style or title', () => {
+    expect(htmlToLatexBodyOnly('<style-guide>kept</style-guide><p>hi</p>')).toBe('kept\n\nhi');
+    expect(htmlToLatexBodyOnly('<titlebar>kept</titlebar>')).toBe('kept');
+    expect(htmlToLatexBodyOnly('<s>struck</s>')).toBe('\\sout{struck}');
+  });
+
+  it('treats a self-closing <script/> as empty', () => {
+    expect(htmlToLatexBodyOnly('<script src="a.js"/><p>hi</p></script>')).toBe('hi');
+  });
+
+  it('keeps text after a comment or escaped text that mentions the tags', () => {
+    expect(htmlToLatexBodyOnly('<!-- <script> --><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<p>a &lt;style&gt; b &lt;/style&gt; c</p>')).toBe('a <style> b </style> c');
   });
 });

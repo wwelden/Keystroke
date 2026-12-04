@@ -8,10 +8,12 @@ export declare class Lexer {
     private position;
     private readPosition;
     private ch;
+    private unclosedRawText;
     constructor(input: string);
     private readChar;
     private peekChar;
     nextToken(): Token;
+    private skipRawText;
     private atTagStart;
     private readOpeningTag;
     private readClosingTag;
