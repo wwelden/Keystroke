@@ -55,7 +55,7 @@ $e^(i*pi) + 1 = 0$
     // (see previewVars) so the proof follows the light/dark theme.
     const BLOCKS = 'h1, h2, h3, h4, h5, h6, ul, ol, blockquote';
     const PREVIEW_CSS = `
-        @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=DM+Mono&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=DM+Mono&display=swap');
         body { font: 18px/1.6 "Newsreader", Georgia, serif; color: var(--ink); background: var(--sheet);
                margin: 0 auto; padding: 22px 44px 80px; max-width: 640px; font-optical-sizing: auto; }
         h1 { font-size: 2.3em; font-weight: 500; line-height: 1.08; letter-spacing: -.02em; margin: .2em 0 .5em; }

@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import * as Keystroke from '../src/web';
 import { compile, parse, render, tokenize } from '../src/web';
 import { loadPlayground } from './playground';
@@ -185,6 +187,24 @@ describe('playground drawer (#136)', () => {
         // The drawer formats its counts for the reader's locale.
         const count = (n: number) => n.toLocaleString();
         expect(page.tokens.innerHTML).toContain(`Showing the first ${count(5000)} of ${count(12002)} tokens.`);
+    });
+});
+
+// The proof is an iframe with its own stylesheet (PREVIEW_CSS in
+// public/js/app.js), so it asks Google Fonts for its own list of faces. The
+// browser fakes a weight that the stylesheet uses and the list leaves out.
+describe('playground proof fonts (#140)', () => {
+    /** The Newsreader faces a Google Fonts URL asks for, each as "ital,opsz,wght". */
+    const newsreaderFaces = (source: string) =>
+        /family=Newsreader:ital,opsz,wght@([^&'"]+)/.exec(source)?.[1].split(';') ?? [];
+    const UPRIGHT_600 = '0,6..72,600';
+
+    test('the proof loads the Newsreader 600 face for its bold headings and text, as the page does', () => {
+        const proof = loadPlayground().el('preview').srcdoc;
+        const page = readFileSync(join(__dirname, '..', 'public', 'index.html'), 'utf8');
+
+        expect(newsreaderFaces(page)).toContain(UPRIGHT_600);
+        expect(newsreaderFaces(proof)).toContain(UPRIGHT_600);
     });
 });
 
