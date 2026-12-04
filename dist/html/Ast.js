@@ -331,11 +331,13 @@ export class TableNode extends HTMLNode {
         if (result !== "") {
             result += "\n";
         }
-        if (this.rows.length === 0) {
-            return result;
-        }
         // One column per cell of the widest row
         const colCount = this.rows.reduce((max, row) => Math.max(max, row.cells.length), 0);
+        // A tabular needs a column: with no cells (no rows, or only empty ones)
+        // there is nothing to put in one
+        if (colCount === 0) {
+            return result;
+        }
         result += "\\begin{tabular}{" + "l".repeat(colCount) + "}\n";
         result += "\\toprule\n";
         this.rows.forEach((row, i) => {

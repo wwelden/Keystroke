@@ -415,12 +415,39 @@ export class Parser {
 
     // A closing tag for an element being parsed. It ends the current element
     // (closing any unclosed ones inside it); a stray closing tag is skipped.
-    // An <li> opening tag also ends an open item, since its end tag is optional.
+    // An <li> opening tag also ends an open item, since its end tag is optional;
+    // so do <td>/<th> for an open cell and <tr> for an open cell and row.
     private atClosingTag(): boolean {
-        if (this.curTokenIs(TokenType.LI) && !this.isClosingTag()) {
-            return this.inOpenListItem();
+        if (!this.isClosingTag()) {
+            switch (this.curToken.type) {
+                case TokenType.LI:
+                    return this.inOpenListItem();
+                case TokenType.TD:
+                case TokenType.TH:
+                    return this.inOpenTablePart(false);
+                case TokenType.TR:
+                    return this.inOpenTablePart(true);
+            }
         }
         return this.isClosingTag() && !this.isTransparentTag() && this.openElements.includes(this.curToken.type);
+    }
+
+    // Whether a <td>/<th> start tag here implicitly closes an open cell, or a
+    // <tr> start tag (`orRow`) an open cell or row, as in HTML: through anything
+    // open inside the cell, but only within the innermost open table.
+    private inOpenTablePart(orRow: boolean): boolean {
+        for (let i = this.openElements.length - 1; i >= 0; i--) {
+            switch (this.openElements[i]) {
+                case TokenType.TD:
+                case TokenType.TH:
+                    return true;
+                case TokenType.TR:
+                    return orRow;
+                case TokenType.TABLE:
+                    return false;
+            }
+        }
+        return false;
     }
 
     // Whether an <li> start tag here implicitly closes an open <li>, as in HTML:
