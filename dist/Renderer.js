@@ -94,10 +94,21 @@ export class Renderer {
     }
     renderChildren(node) {
         // Don't join with spaces - let the actual Space nodes handle spacing
-        return node.children
-            // A rule ends its own line, like a heading, so the newline right
-            // after it is not a line break. Blank lines after it still are.
-            .filter((child, i, siblings) => !(child.type === TokenType.NEWLINE && siblings[i - 1]?.type === TokenType.HORIZONTAL_RULE))
-            .map(child => this.render(child)).join("");
+        const children = node.children;
+        let html = "";
+        for (let i = 0; i < children.length; i++) {
+            html += this.render(children[i]);
+            if (children[i].type !== TokenType.HORIZONTAL_RULE)
+                continue;
+            // A rule ends its own line, like a heading: the rest of that line,
+            // if blank, and the newline closing it are not content. Blank
+            // lines after it still render.
+            let end = i + 1;
+            while (children[end]?.type === TokenType.SPACE || children[end]?.type === TokenType.TAB)
+                end++;
+            if (children[end]?.type === TokenType.NEWLINE)
+                i = end;
+        }
+        return html;
     }
 }

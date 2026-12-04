@@ -326,6 +326,11 @@ describe('Markdown Interpreter', () => {
             ['a\n---\nb', 'a<br>\n<hr>\nb'],
             ['---\n---\nb', '<hr>\n<hr>\nb'],
             ['---\n# H\ntext', '<hr>\n<h1>H</h1>\ntext'],
+            // Trailing spaces and tabs are part of the rule's line ending,
+            // as they are after a heading.
+            ['--- \ntext', '<hr>\ntext'],
+            ['---\t\ntext', '<hr>\ntext'],
+            ['---  \t \n\ntext', '<hr>\n<br>\ntext'],
         ])('%j renders no <br> for the rule\'s own newline', (input, expected) => {
             expect(processMarkdown(input)).toBe(expected);
         });
@@ -334,6 +339,8 @@ describe('Markdown Interpreter', () => {
         it.each([
             ['---\ntext\nmore', '<hr>\ntext<br>\nmore'],
             ['---tail\nmore', '<hr>\ntail<br>\nmore'],
+            ['--- tail\nmore', '<hr>\n tail<br>\nmore'],
+            ['--- ', '<hr>\n '],
             ['a\nb', 'a<br>\nb'],
             ['# T\n\ntext', '<h1>T</h1>\n<br>\ntext'],
         ])('%j keeps its other line breaks', (input, expected) => {
