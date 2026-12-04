@@ -191,6 +191,22 @@ describe('htmlToLatexBodyOnly preserves content', () => {
     );
   });
 
+  // #132: '\0' is the lexer's end-of-input mark, so a NUL in the source used
+  // to end the document there.
+  it('keeps the text after a NUL character, dropping the NUL', () => {
+    expect(htmlToLatexBodyOnly('<p>before\0after</p>')).toBe('beforeafter');
+    expect(htmlToLatexBodyOnly('<p>a\0</p><p>b\0\0c</p>\0<p>d</p>')).toBe('a\n\n\nbc\n\n\nd');
+    expect(htmlToLatexBodyOnly('\0<p>x</p>')).toBe('x');
+  });
+
+  it('keeps the text after a NUL inside a tag, a comment, an entity or <pre>', () => {
+    expect(htmlToLatexBodyOnly('<p><a href="u\0v">link</a> after</p>')).toBe('\\href{uv}{link} after');
+    expect(htmlToLatexBodyOnly('<p>x<!-- a\0b -->y</p>')).toBe('xy');
+    expect(htmlToLatexBodyOnly('<p>a &am\0p; b</p>')).toBe('a \\& b');
+    expect(htmlToLatexBodyOnly('<pre>a\0b\nc</pre>')).toBe('\\begin{lstlisting}\nab\nc\n\\end{lstlisting}');
+    expect(htmlToLatexBodyOnly('<style>p{}\0</style><p>shown</p>')).toBe('shown');
+  });
+
   it('reads rows through <thead> and <tbody>', () => {
     expect(
       htmlToLatexBodyOnly('<table><thead><tr><th>H</th><th>I</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>'),

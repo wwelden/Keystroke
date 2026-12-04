@@ -18,7 +18,9 @@ export class Lexer {
     private ch: string;           // current char under examination ('\0' at EOF)
 
     constructor(input: string) {
-        this.input = input;
+        // '\0' marks end of input below, so a NUL in the source would end the
+        // scan early. Read it as U+FFFD, as the Markdown lexer does.
+        this.input = input.includes('\0') ? input.replace(/\0/g, '\uFFFD') : input;
         this.position = 0;
         this.readPosition = 0;
         this.ch = EOF_CHAR;
