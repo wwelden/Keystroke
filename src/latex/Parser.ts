@@ -66,6 +66,10 @@ export class Parser {
     // readBraceContent; it belongs outside an inline command's content.
     private braceLeadingSpace = false;
     private braceTrailingSpace = false;
+    // Source range of the last peekIsOptionalBeforeBrace scan that failed:
+    // from its '[' up to the token that stopped it.
+    private failedScanStart = -1;
+    private failedScanEnd = -1;
 
     constructor(lexer: Lexer) {
         this.lexer = lexer;
@@ -558,6 +562,13 @@ export class Parser {
         if (!this.peekTokenIs(TokenType.LBRACKET)) {
             return false;
         }
+        // A '[' inside the last failed scan runs into the same stopping token,
+        // so it fails the same way. Scanning again from each one made a run
+        // of unclosed brackets quadratic (#121).
+        const start = this.peekToken.position;
+        if (start >= this.failedScanStart && start < this.failedScanEnd) {
+            return false;
+        }
         const state = this.lexer.saveState();
         let tok = this.lexer.nextToken();
         while (tok.type !== TokenType.RBRACKET && tok.type !== TokenType.RBRACE && tok.type !== TokenType.EOF) {
@@ -565,6 +576,10 @@ export class Parser {
         }
         const result = tok.type === TokenType.RBRACKET && this.lexer.nextToken().type === TokenType.LBRACE;
         this.lexer.restoreState(state);
+        if (!result) {
+            this.failedScanStart = start;
+            this.failedScanEnd = tok.position;
+        }
         return result;
     }
 

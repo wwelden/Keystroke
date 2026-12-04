@@ -7,6 +7,8 @@ export declare class Parser {
     private errors;
     private braceLeadingSpace;
     private braceTrailingSpace;
+    private failedScanStart;
+    private failedScanEnd;
     constructor(lexer: Lexer);
     private nextToken;
     getErrors(): string[];
