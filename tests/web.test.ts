@@ -127,6 +127,19 @@ describe('playground drawer (#136)', () => {
         expect(page.html.textContent).toBe(Keystroke.compile('fine'));
     });
 
+    test('going back to the last text that rendered replaces a parse failure', () => {
+        const page = loadPlayground({ draft: '# Title', failParseOf: 'boom' });
+        page.toggleHood();
+        page.type('boom');
+        expect(page.ast.textContent).toBe('Could not parse: Error: parser bug');
+
+        page.type('# Title');
+
+        expect(page.ast.textContent).toContain('TEXT Title');
+        expect(page.ast.textContent).not.toContain('Could not parse');
+        expect(page.tokens.innerHTML).toContain('<b>TEXT</b> Title');
+    });
+
     test('a pane that failed to render is tried again, not kept', () => {
         const page = loadPlayground({ draft: '# Title', failParseOf: 'boom' });
         page.toggleHood();
@@ -169,6 +182,8 @@ describe('playground drawer (#136)', () => {
         page.type(LONG + 'END');
 
         expect(shownTokens(page)).toBe(5000);
-        expect(page.tokens.innerHTML).toContain('Showing the first 5,000 of 12,002 tokens.');
+        // The drawer formats its counts for the reader's locale.
+        const count = (n: number) => n.toLocaleString();
+        expect(page.tokens.innerHTML).toContain(`Showing the first ${count(5000)} of ${count(12002)} tokens.`);
     });
 });
