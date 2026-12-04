@@ -41,7 +41,7 @@ browser as well as in Node.
 - `<p>` → paragraph breaks
 - `<a>` → `\href{url}{text}`
 - `<blockquote>` → `\begin{quote}...\end{quote}`
-- `<br>` → `\\`
+- `<br>` → `\\`. In a table cell the cell's lines are stacked in a nested `tabular`; where there is no line to end (the start of a paragraph, after a heading or other block) it is dropped
 - `<hr>` → `\hrule`
 
 ### Tables
