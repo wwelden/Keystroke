@@ -149,6 +149,21 @@ describe('html Parser', () => {
     expect((doc.children[0] as PreNode).language).toBe('go');
   });
 
+  it('takes the language of preformatted text from a sole <code> child', () => {
+    const { doc } = parse('<pre><code class="language-ts">const x = 1;</code></pre>');
+    expect((doc.children[0] as PreNode).language).toBe('ts');
+  });
+
+  it('prefers the language on <pre> to the one on its <code> child', () => {
+    const { doc } = parse('<pre class="language-go"><code class="language-ts">x</code></pre>');
+    expect((doc.children[0] as PreNode).language).toBe('go');
+  });
+
+  it('takes no language from a <code> that shares the <pre> with other content', () => {
+    const { doc } = parse('<pre><code class="language-ts">a</code><code class="language-go">b</code></pre>');
+    expect((doc.children[0] as PreNode).language).toBe('');
+  });
+
   it('parses a blockquote', () => {
     const { doc } = parse('<blockquote>This is a quote</blockquote>');
     expect(doc.children).toHaveLength(1);
