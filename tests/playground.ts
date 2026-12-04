@@ -12,6 +12,9 @@ export const DRAFT_KEY = 'keystroke:md';
 
 type Listener = (event: unknown) => void;
 
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+
 class FakeClassList {
     private names = new Set<string>();
     add(name: string) { this.names.add(name); }
@@ -43,11 +46,16 @@ class FakeElement {
     private listeners = new Map<string, Listener[]>();
 
     get textContent() { return this.text; }
-    set textContent(text: string) { this.text = this.html = String(text); this.textWrites++; }
+    set textContent(text: string) {
+        this.text = String(text);
+        this.html = this.text.replace(/[&<>]/g, c => ESCAPES[c]);
+        this.textWrites++;
+    }
     get innerHTML() { return this.html; }
     set innerHTML(html: string) {
         this.html = String(html);
-        this.text = this.html.replace(/<[^>]*>/g, '');  // close enough to the text a browser would report
+        // Tags dropped and entities decoded: close enough to the text a browser would report.
+        this.text = this.html.replace(/<[^>]*>/g, '').replace(/&(?:amp|lt|gt|quot|#39);/g, e => ENTITIES[e]);
         this.htmlWrites++;
     }
 
@@ -101,8 +109,9 @@ export function loadPlayground(options: {
     let frame: (() => void) | null = null;
     const media = { matches: false, addEventListener() {} };
 
+    const parser = { failOn: options.failParseOf };
     const parse = (md: string) => {
-        if (md === options.failParseOf) throw new Error('parser bug');
+        if (md === parser.failOn) throw new Error('parser bug');
         return Keystroke.parse(md);
     };
 
@@ -132,6 +141,8 @@ export function loadPlayground(options: {
     return {
         editor,
         storage,
+        /** Set `failOn` to change which text the parser throws on; undefined stops it failing. */
+        parser,
         saveState: byId('save-state'),
         /** The "Under the hood" drawer's three panes. */
         tokens: byId('tokens-out'),

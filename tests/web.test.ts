@@ -123,6 +123,23 @@ describe('playground drawer (#136)', () => {
         expect(page.html.textContent).toBe(Keystroke.compile('fine'));
     });
 
+    test('a pane that failed to render is tried again, not kept', () => {
+        const page = loadPlayground({ draft: '# Title', failParseOf: 'boom' });
+        page.toggleHood();
+        page.closeHood();
+
+        // Opened before the edit has compiled, so the drawer parses the text itself.
+        page.typeWithoutFrame('boom');
+        page.toggleHood();
+        expect(page.ast.textContent).toBe('Could not parse: Error: parser bug');
+
+        // The same text parses when the compile runs: the tree must replace the error.
+        page.parser.failOn = undefined;
+        page.runFrame();
+        expect(page.ast.textContent).toContain('TEXT boom');
+        expect(page.ast.textContent).not.toContain('Could not parse');
+    });
+
     test('"Show more" and "Show all" still refresh the tokens, and a reopen keeps the page shown', () => {
         const page = loadPlayground({ draft: LONG });
         page.toggleHood();

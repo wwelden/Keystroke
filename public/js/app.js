@@ -282,19 +282,21 @@ $e^(i*pi) + 1 = 0$
     // The text and HTML the panes show now. The drawer renders on every open and
     // on every compile while open; panes whose input is unchanged keep their nodes
     // instead of being rebuilt. "Show more" re-renders the tokens on its own.
+    // A render that failed is not remembered, so the next one tries again.
     const hoodShown = { md: null, html: null };
 
     function renderHood(md, html) {
         if (md !== hoodShown.md) {
+            hoodShown.md = null;
             try {
                 renderTokens(md);
                 const tree = astText(parseFor(md));
                 $('ast-out').innerHTML = tree;
                 $('ast-count').textContent = tree.split('\n').length - 1;
+                hoodShown.md = md;
             } catch (err) {
                 $('ast-out').textContent = `Could not parse: ${err}`;
             }
-            hoodShown.md = md;
         }
         if (html !== hoodShown.html) {
             $('html-out').textContent = html;
