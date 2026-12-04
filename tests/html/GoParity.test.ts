@@ -48,8 +48,8 @@ const goldenCases: { input: string; body: string; full: string }[] = [
   },
   {
     input: "<p>a &amp; b &lt;c&gt;</p>",
-    body: "a \\& b <c>",
-    full: "\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\usepackage{ulem}\n\\usepackage{hyperref}\n\\usepackage{listings}\n\\usepackage{booktabs}\n\\usepackage{array}\n\\usepackage{graphicx}\n\\begin{document}\n\n\na \\& b <c>\n\n\\end{document}",
+    body: "a \\& b \\textless{}c\\textgreater{}",
+    full: "\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\usepackage{ulem}\n\\usepackage{hyperref}\n\\usepackage{listings}\n\\usepackage{booktabs}\n\\usepackage{array}\n\\usepackage{graphicx}\n\\begin{document}\n\n\na \\& b \\textless{}c\\textgreater{}\n\n\\end{document}",
   },
   {
     input: "<div><span>hi there</span></div>",

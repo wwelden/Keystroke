@@ -372,7 +372,7 @@ describe('html Lexer', () => {
     });
 
     it('does not let a decoded "<" start a tag', () => {
-      expect(htmlToLatexBodyOnly('<p>&#60;b&#62;x&#60;/b&#62; &#x3C;script&#x3E;</p>')).toBe('<b>x</b> <script>');
+      expect(htmlToLatexBodyOnly('<p>&#60;b&#62;x&#60;/b&#62; &#x3C;script&#x3E;</p>')).toBe('\\textless{}b\\textgreater{}x\\textless{}/b\\textgreater{} \\textless{}script\\textgreater{}');
     });
   });
 

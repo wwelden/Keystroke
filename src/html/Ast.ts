@@ -185,7 +185,9 @@ export class TextNode extends HTMLNode {
 }
 
 // Escape special LaTeX characters.
-// Order matters: backslash first to avoid double-escaping.
+// Order matters: backslash first to avoid double-escaping, and < > | after the
+// braces so the {} that ends their commands is kept. Written raw, those three
+// print as ¡ ¿ — under pdfLaTeX's default OT1 font encoding.
 function escapeLaTeX(text: string): string {
     return text
         .split("\\").join("\\textbackslash ")
@@ -197,7 +199,10 @@ function escapeLaTeX(text: string): string {
         .split("#").join("\\#")
         .split("^").join("\\textasciicircum ")
         .split("_").join("\\_")
-        .split("~").join("\\textasciitilde ");
+        .split("~").join("\\textasciitilde ")
+        .split("<").join("\\textless{}")
+        .split(">").join("\\textgreater{}")
+        .split("|").join("\\textbar{}");
 }
 
 function formattingTokenType(formatType: string): TokenType {

@@ -134,6 +134,9 @@ describe('html AST', () => {
       ['Text with ~ tilde', 'Text with \\textasciitilde  tilde'],
       ['Text with { brace', 'Text with \\{ brace'],
       ['Text with } brace', 'Text with \\} brace'],
+      ['Text with < less', 'Text with \\textless{} less'],
+      ['Text with > greater', 'Text with \\textgreater{} greater'],
+      ['Text with | bar', 'Text with \\textbar{} bar'],
       ['Text with \\ backslash', 'Text with \\textbackslash  backslash'],
     ])('escapes %j', (input, expected) => {
       expect(new TextNode(input).renderLaTeX()).toBe(expected);
