@@ -327,7 +327,9 @@ function enumerateCounters(list: ListNode): string[] {
     const start = parseInteger(list.attributes.start);
     let html = start ?? (step === 1 ? 1 : items.length); // the number HTML gives the next item
     let latex = 1; // the number LaTeX gives it
-    let moved = false; // whether a counter has been set
+    // A list that none of the three attributes numbers is left as it was
+    const numbered = start !== undefined || step === -1
+        || items.some(item => parseInteger(item.attributes.value) !== undefined);
 
     return list.children.map(child => {
         if (!(child instanceof ListItemNode)) {
@@ -343,11 +345,10 @@ function enumerateCounters(list: ListNode): string[] {
             html = number + step;
         }
         if (number < level.min || number > level.max) {
-            number = moved && (latex < level.min || latex > level.max) ? 1 : latex;
+            number = numbered && (latex < level.min || latex > level.max) ? 1 : latex;
         }
 
         const counter = number === latex ? "" : "\\setcounter{" + level.counter + "}{" + (number - 1) + "}\n";
-        moved = moved || counter !== "";
         latex = number + 1;
         return counter;
     });

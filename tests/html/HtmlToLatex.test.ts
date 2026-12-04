@@ -182,6 +182,13 @@ describe('htmlToLatex', () => {
     expect(nested('<ol start="25"><li>y</li><li>z</li><li>b</li><li>c</li></ol>')).toContain(
       '\\setcounter{enumii}{24}\n\\item y\n\\item z\n\\setcounter{enumii}{0}\n\\item b\n\\item c\n',
     );
+    // A list that start, reversed or value numbers starts again at 1 even when none of its
+    // numbers so far could be printed: 53 lettered items count down from 53, so the first
+    // 26 are a to z, the 27th starts again at a, and the last 26 are z down to a
+    const long = nested('<ol reversed>' + Array.from({ length: 53 }, (_, i) => `<li>i${i + 1}</li>`).join('') + '</ol>');
+    expect(long).toContain('\\begin{enumerate}\n\\item i1\n\\item i2\n');
+    expect(long).toContain('\\item i26\n\\setcounter{enumii}{0}\n\\item i27\n\\setcounter{enumii}{25}\n\\item i28\n');
+    expect(long).toContain('\\setcounter{enumii}{0}\n\\item i53\n');
     // A list without start or value is left alone, even one too long for its level
     expect(counters(nested('<ol>' + '<li>x</li>'.repeat(27) + '</ol>'))).toEqual([]);
     // The third level is a roman numeral, the fourth a capital letter
