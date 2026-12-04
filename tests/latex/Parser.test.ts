@@ -12,6 +12,7 @@ import {
     MathNode,
     CommentNode,
 } from '../../src/latex/Ast';
+import { latexToHtmlBodyOnly } from '../../src/latex';
 
 function newParser(input: string): Parser {
     return new Parser(new Lexer(input));
@@ -296,6 +297,126 @@ describe('latex Parser', () => {
             const input = 'a $x$ $$y$$ \\textbf[o]{b} \\begin{itemize}\\item i\\end{itemize}\n' +
                 '\\begin{lstlisting}\ncode\n\\end{lstlisting}\n\\begin{tabular}{cc}a & b \\\\\n\\end{tabular}';
             expect(errorsFor(input)).toEqual([]);
+        });
+    });
+
+    // Inside a brace group every "\textit[" looks ahead for a matching "]{".
+    // Each scan used to start over, so n unclosed brackets cost n scans.
+    describe('optional-argument lookahead (#121)', () => {
+        const R = String.raw;
+
+        function countLexerCalls(run: () => void): number {
+            const spy = jest.spyOn(Lexer.prototype, 'nextToken');
+            try {
+                run();
+                return spy.mock.calls.length;
+            } finally {
+                spy.mockRestore();
+            }
+        }
+
+        function tokenCount(input: string): number {
+            const lexer = new Lexer(input);
+            let count = 1;
+            while (lexer.nextToken().type !== TokenType.EOF) {
+                count++;
+            }
+            return count;
+        }
+
+        function parseToJson(p: Parser): string {
+            return JSON.stringify([p.parseDocument(), p.getErrors()]);
+        }
+
+        /** A parser that forgets the failed scan before every lookahead: the old algorithm. */
+        function newRescanningParser(input: string): Parser {
+            const p = newParser(input);
+            const lookahead = p['peekIsOptionalBeforeBrace'].bind(p);
+            p['peekIsOptionalBeforeBrace'] = () => {
+                p['failedScanStart'] = -1;
+                p['failedScanEnd'] = -1;
+                return lookahead();
+            };
+            return p;
+        }
+
+        it('parses 8000 unclosed optional arguments in under 500 ms', () => {
+            const input = R`\textbf{` + R`\textit[`.repeat(8000) + '}';
+            const p = newParser(input);
+            const start = performance.now();
+            const doc = p.parseDocument();
+            const elapsed = performance.now() - start;
+
+            expect(elapsed).toBeLessThan(500);
+            expect(p.getErrors()).toEqual([]);
+            const bold = doc.children[0] as CommandNode;
+            expect(bold.children).toEqual([new TextNode(R`\textit[`.repeat(8000))]);
+        });
+
+        it.each([
+            ['the group closes first', R`\textbf{` + R`\textit[`.repeat(2000) + '}'],
+            ['the input ends first', R`\textbf{` + R`\textit[`.repeat(2000)],
+            ['a "]" without "{" comes first', R`\textbf{` + R`\textit[`.repeat(2000) + '] x}'],
+        ])('reads each token a bounded number of times when %s', (_name, input) => {
+            const calls = countLexerCalls(() => newParser(input).parseDocument());
+            // One pass to parse plus one failed scan; rescanning took ~2000 passes.
+            expect(calls).toBeLessThan(3 * tokenCount(input));
+        });
+
+        it.each([
+            [R`\textbf{\textit[a \textit[b] c] \textit[o]{d}}`, R`<strong>\textit[a \textit[b] c] <em>d</em></strong>`],
+            [R`\textbf{\textit[a \textit[b]{c} d}`, '<strong><em>c</em> d</strong>'],
+            [R`\textbf{\textit[a] \textit[b]{c} \textit[d}`, R`<strong>\textit[a] <em>c</em> \textit[d</strong>`],
+            [R`\textbf{\textit[\textit[\textit[x]{y}}`, '<strong><em>y</em></strong>'],
+            [R`\textbf{\textit[\textit[\textit[x] {y}}`, '<strong><em>y</em></strong>'],
+            [R`\textbf{\textit[ \textit[ ] \textit[q]{r} \textit[ }`, R`<strong>\textit[ \textit[ ] <em>r</em> \textit[</strong>`],
+            [
+                R`\textbf{\textit[a \textbf{b \textit[c} \textit[d]{e}} \textit[f]{g}`,
+                R`<strong>\textit[a <strong>b \textit[c</strong> <em>e</em></strong> <em>g</em>`,
+            ],
+        ])('renders mixed valid and invalid optional arguments as before: %s', (input, html) => {
+            expect(latexToHtmlBodyOnly(input)).toBe(html);
+        });
+
+        it('gives the same parse as rescanning every bracket, on generated inputs', () => {
+            const pieces = [
+                R`\textit[`, R`\textbf[`, R`\texttt[`, R`\textit{`, R`\href{u}{`, R`\href[`, '[', ']', '{', '}',
+                ']{', '] {', 'a', ' ', '\n', '$', R`\}`, R`\\`, '%c\n', R`\begin{verbatim}`, R`\end{verbatim}`,
+                R`\begin{lstlisting}[`, R`\item`,
+            ];
+            // Small fixed-seed generator, so a failure names a reproducible input.
+            let seed = 121;
+            const next = (n: number): number => {
+                // Math.imul keeps the product exact; the high bits are the well-mixed ones
+                seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+                return (seed >>> 16) % n;
+            };
+
+            let skippedScans = 0;
+            for (let i = 0; i < 3000; i++) {
+                let input = R`\textbf{`;
+                for (let j = next(14); j >= 0; j--) {
+                    input += pieces[next(pieces.length)];
+                }
+
+                let expected = '';
+                const rescanCalls = countLexerCalls(() => {
+                    expected = parseToJson(newRescanningParser(input));
+                });
+                let actual = '';
+                const calls = countLexerCalls(() => {
+                    actual = parseToJson(newParser(input));
+                });
+
+                if (actual !== expected) {
+                    throw new Error(`parse differs for ${JSON.stringify(input)}`);
+                }
+                if (calls < rescanCalls) {
+                    skippedScans++;
+                }
+            }
+            // The inputs must reach the remembered range, or this proves nothing
+            expect(skippedScans).toBeGreaterThan(100);
         });
     });
 });
