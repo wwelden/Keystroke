@@ -41,7 +41,8 @@ const tagTokenTypes: { [tag: string]: TokenType } = {
 };
 
 // Named character references: the markup escapes, common typographic
-// punctuation, and (added below) HTML's Latin-1 names. Names are case-sensitive.
+// punctuation and symbols, and (added below) HTML's Latin-1 names. Names are
+// case-sensitive. A name not listed here stays as written.
 const htmlEntities: { [entity: string]: string } = {
     '&amp;': '&',
     '&lt;': '<',
@@ -70,6 +71,20 @@ const htmlEntities: { [entity: string]: string } = {
     '&rsaquo;': '\u203A',
     '&euro;': '\u20AC',
     '&trade;': '\u2122',
+    '&larr;': '\u2190',
+    '&uarr;': '\u2191',
+    '&rarr;': '\u2192',
+    '&darr;': '\u2193',
+    '&minus;': '\u2212',
+    // the remaining characters that &#128;-&#159; decode to (see below)
+    '&OElig;': '\u0152',
+    '&oelig;': '\u0153',
+    '&Scaron;': '\u0160',
+    '&scaron;': '\u0161',
+    '&Yuml;': '\u0178',
+    '&fnof;': '\u0192',
+    '&circ;': '\u02C6',
+    '&tilde;': '\u02DC',
 };
 
 // HTML's Latin-1 names in code point order: &nbsp; is U+00A0, &yuml; is U+00FF

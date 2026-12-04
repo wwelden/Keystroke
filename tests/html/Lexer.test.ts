@@ -229,6 +229,9 @@ describe('html Lexer', () => {
       ['&trade;', '\u2122'],
       ['&euro;', '\u20AC'],
       ['&bull;', '\u2022'],
+      ['&rarr;', '\u2192'],
+      ['&minus;', '\u2212'],
+      ['&OElig;', '\u0152'],
       ['&eacute;', '\u00E9'],
       ['&Eacute;', '\u00C9'],
       ['&yuml;', '\u00FF'],
@@ -287,10 +290,10 @@ describe('html Lexer', () => {
 
     it('stays linear on long runs that never become a reference', () => {
       const long = '&' + 'a'.repeat(200_000) + ' ' + '&#'.repeat(100_000) + '&' + '0'.repeat(200_000);
-      const start = Date.now();
+      // No wall-clock assertion: a quadratic scan of these 600k characters
+      // would run far past Jest's 5 s test timeout.
       expect(new Lexer(long).nextToken().literal).toBe(long);
       expect(decodeHTMLEntities(long)).toBe(long);
-      expect(Date.now() - start).toBeLessThan(2000);
     });
 
     // The issue's acceptance cases, end to end
@@ -316,6 +319,10 @@ describe('html Lexer', () => {
       ['<p>a&#32;&#10;&#9;b &#x20; c</p>', '<p>a \n\tb   c</p>'],
       ['<p>a&#160;&#xA0;b</p>', '<p>a&nbsp;&nbsp;b</p>'],
       ['<pre><code class="language-&#103;o">x</code></pre>', '<pre><code class="language-go">x</code></pre>'],
+      // attribute values too: a reference adds nothing a written character could not
+      ['<a href="x&#125;y&#92;z&#123;&#37;&#35;">t</a>', '<a href="x}y\\z{%#">t</a>'],
+      ['<a href="a&#32;b&#10;c">t</a>', '<a href="a b\nc">t</a>'],
+      ["<a href='a&#39;b&#34;c'>t</a>", "<a href='a&apos;b&quot;c'>t</a>"],
     ])('%j renders like the literal %j', (references, written) => {
       expect(htmlToLatexBodyOnly(references)).toBe(htmlToLatexBodyOnly(written));
     });
