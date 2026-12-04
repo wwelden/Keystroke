@@ -122,16 +122,16 @@ export class Lexer {
     // leaving its last `_` as the current char like readRun, or null when the
     // run is a delimiter.
     private readIntrawordUnderscores(): string | null {
-        let end = this.position;
-        while (this.input[end] === '_') end++;
         // Two code units each side, so an astral letter (a surrogate pair)
         // stays whole. Array.from splits by code point; a `$`-anchored class
         // would be shorter, but V8 doesn't match astral letters with one.
         const before = Array.from(this.input.slice(Math.max(0, this.position - 2), this.position)).pop();
-        if (before === undefined || !WORD_CHAR.test(before) ||
-            !WORD_CHAR.test(this.input.slice(end, end + 2))) {
-            return null;
-        }
+        // Checked before scanning the run: the lexer re-enters mid-run when
+        // the run is a delimiter, and rescanning its rest would be quadratic.
+        if (before === undefined || !WORD_CHAR.test(before)) return null;
+        let end = this.position;
+        while (this.input[end] === '_') end++;
+        if (!WORD_CHAR.test(this.input.slice(end, end + 2))) return null;
         const run = this.input.slice(this.position, end);
         this.readPosition = end - 1;
         this.readChar();

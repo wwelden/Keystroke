@@ -233,6 +233,18 @@ describe('Lexer', () => {
       expectToken(lexer.nextToken(), { type: TokenType.ITALIC, literal: '_' });
       expectToken(lexer.nextToken(), { type: TokenType.EOF, literal: '' });
     });
+
+    // The intraword check must not rescan the rest of a delimiter run for
+    // each of its tokens: that took seconds here, against a few milliseconds.
+    it('lexes a long underscore run after a word in linear time', () => {
+      const lexer = new Lexer('a' + '_'.repeat(100_000));
+      const start = Date.now();
+      let count = 0;
+      while (lexer.nextToken().type !== TokenType.EOF) count++;
+
+      expect(count).toBe(50_001);
+      expect(Date.now() - start).toBeLessThan(1000);
+    });
   });
 
   // Regression for #21: block markers only count at the start of a line.
