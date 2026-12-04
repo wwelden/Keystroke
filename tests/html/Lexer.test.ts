@@ -151,10 +151,21 @@ describe('html Lexer', () => {
       ['</b\n>', TokenType.B],
       ['<B>', TokenType.B],
       ['<h1', TokenType.H1],
-    ])('ends the tag name of %j at whitespace, "/", ">" or the end of input (#130)', (input, type) => {
+      ['<b"x>y">', TokenType.B],
+      ["<a'x' href='u'>", TokenType.A],
+    ])('ends the tag name of %j at whitespace, "/", ">", a quote or the end of input (#130)', (input, type) => {
       const l = new Lexer(input);
       expect(l.nextToken()).toMatchObject({ type, literal: input });
       expect(l.nextToken().type).toBe(TokenType.EOF);
+    });
+
+    it('pairs the quotes of an attribute glued to the tag name (#130)', () => {
+      for (const tag of ['<p\u00A0class="a b">', '<p\u000Bclass=\'a b\'>', '<my-el="a > b">']) {
+        const l = new Lexer(tag + 'one<p>two');
+        expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_OPEN, literal: tag });
+        expect(l.nextToken()).toMatchObject({ type: TokenType.TEXT, literal: 'one' });
+        expect(l.nextToken().type).toBe(TokenType.P);
+      }
     });
 
     it('searches for a missing closing tag once, however many tags are unclosed', () => {

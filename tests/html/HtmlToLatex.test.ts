@@ -347,6 +347,11 @@ describe('htmlToLatexBodyOnly with elements whose names start with a known tag',
     expect(htmlToLatexBodyOnly('<p><b-btn><b>Click</b> me</b-btn></p>')).toBe('\\textbf{Click} me');
   });
 
+  it('keeps the rest of the document when an attribute is glued to the tag name', () => {
+    expect(htmlToLatexBodyOnly('<p\u00A0class="a b">one</p><p>two</p>')).toBe('one\n\ntwo');
+    expect(htmlToLatexBodyOnly('<p>x <a\u00A0href="https://example.com">L</a> y</p>')).toBe('x L y');
+  });
+
   it('leaves <br/>, comments and known tags alone', () => {
     expect(htmlToLatexBodyOnly('x<br/>y')).toBe(htmlToLatexBodyOnly('x<br>y'));
     expect(htmlToLatexBodyOnly('x<br />y')).toBe(htmlToLatexBodyOnly('x<br>y'));
