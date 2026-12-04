@@ -279,17 +279,28 @@ $e^(i*pi) + 1 = 0$
         return Keystroke.parse(md);
     }
 
+    // The text and HTML the panes show now. The drawer renders on every open and
+    // on every compile while open; panes whose input is unchanged keep their nodes
+    // instead of being rebuilt. "Show more" re-renders the tokens on its own.
+    const hoodShown = { md: null, html: null };
+
     function renderHood(md, html) {
-        try {
-            renderTokens(md);
-            const tree = astText(parseFor(md));
-            $('ast-out').innerHTML = tree;
-            $('ast-count').textContent = tree.split('\n').length - 1;
-        } catch (err) {
-            $('ast-out').textContent = `Could not parse: ${err}`;
+        if (md !== hoodShown.md) {
+            try {
+                renderTokens(md);
+                const tree = astText(parseFor(md));
+                $('ast-out').innerHTML = tree;
+                $('ast-count').textContent = tree.split('\n').length - 1;
+            } catch (err) {
+                $('ast-out').textContent = `Could not parse: ${err}`;
+            }
+            hoodShown.md = md;
         }
-        $('html-out').textContent = html;
-        $('html-count').textContent = `${html.length} B`;
+        if (html !== hoodShown.html) {
+            $('html-out').textContent = html;
+            $('html-count').textContent = `${html.length} B`;
+            hoodShown.html = html;
+        }
     }
 
     // ── Compile ────────────────────────────────────────────────────

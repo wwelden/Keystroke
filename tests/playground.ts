@@ -1,0 +1,171 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import * as vm from 'vm';
+import * as Keystroke from '../src/web';
+
+// The playground script (public/js/app.js) is plain browser JavaScript. These
+// tests run it in a vm context against a hand-written stand-in for the few DOM
+// APIs it touches, so its behavior can be checked without a browser.
+
+const APP_JS = join(__dirname, '..', 'public', 'js', 'app.js');
+export const DRAFT_KEY = 'keystroke:md';
+
+type Listener = (event: unknown) => void;
+
+class FakeClassList {
+    private names = new Set<string>();
+    add(name: string) { this.names.add(name); }
+    remove(name: string) { this.names.delete(name); }
+    contains(name: string) { return this.names.has(name); }
+    toggle(name: string, force?: boolean) {
+        const on = force ?? !this.names.has(name);
+        if (on) this.names.add(name); else this.names.delete(name);
+        return on;
+    }
+}
+
+class FakeElement {
+    classList = new FakeClassList();
+    dataset: Record<string, string> = {};
+    value = '';
+    srcdoc = '';
+    scrollTop = 0;
+    clientWidth = 0;
+    inert = false;
+    contentDocument = null;
+    options: unknown[] = [];
+    /** How many times textContent was assigned: a live region is announced on each write. */
+    textWrites = 0;
+    /** How many times innerHTML was assigned. Each write replaces the element's child nodes, as textContent does. */
+    htmlWrites = 0;
+    private text = '';
+    private html = '';
+    private listeners = new Map<string, Listener[]>();
+
+    get textContent() { return this.text; }
+    set textContent(text: string) { this.text = this.html = String(text); this.textWrites++; }
+    get innerHTML() { return this.html; }
+    set innerHTML(html: string) {
+        this.html = String(html);
+        this.text = this.html.replace(/<[^>]*>/g, '');  // close enough to the text a browser would report
+        this.htmlWrites++;
+    }
+
+    addEventListener(type: string, listener: Listener) {
+        this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    }
+    dispatch(type: string, event: object = {}) {
+        for (const listener of this.listeners.get(type) ?? []) listener({ type, ...event });
+    }
+    add(option: unknown, index: number) { this.options.splice(index, 0, option); }
+    setAttribute() {}
+    focus() {}
+    contains() { return false; }
+    querySelector() { return null; }
+    closest() { return null; }
+}
+
+/** localStorage that can be made to throw: on writes like a full store, or on everything like a blocked one. */
+class FakeStorage {
+    failWrites = false;
+    blocked = false;
+    private items = new Map<string, string>();
+    getItem(key: string) {
+        if (this.blocked) throw new Error('SecurityError');
+        return this.items.get(key) ?? null;
+    }
+    setItem(key: string, value: string) {
+        if (this.blocked) throw new Error('SecurityError');
+        if (this.failWrites) throw new Error('QuotaExceededError');
+        this.items.set(key, String(value));
+    }
+}
+
+export function loadPlayground(options: {
+    draft?: string;
+    failWrites?: boolean;
+    blocked?: boolean;
+    /** Text the parser throws on, standing in for a compiler bug. */
+    failParseOf?: string;
+} = {}) {
+    const storage = new FakeStorage();
+    if (options.draft !== undefined) storage.setItem(DRAFT_KEY, options.draft);
+    storage.failWrites = options.failWrites ?? false;
+    storage.blocked = options.blocked ?? false;
+
+    const elements = new Map<string, FakeElement>();
+    const byId = (id: string) => {
+        if (!elements.has(id)) elements.set(id, new FakeElement());
+        return elements.get(id)!;
+    };
+    let frame: (() => void) | null = null;
+    const media = { matches: false, addEventListener() {} };
+
+    const parse = (md: string) => {
+        if (md === options.failParseOf) throw new Error('parser bug');
+        return Keystroke.parse(md);
+    };
+
+    vm.runInNewContext(readFileSync(APP_JS, 'utf8'), {
+        Keystroke: { ...Keystroke, parse },
+        localStorage: storage,
+        document: {
+            documentElement: new FakeElement(),
+            body: new FakeElement(),
+            activeElement: null,
+            getElementById: byId,
+            querySelectorAll: () => [],
+            addEventListener() {},
+            execCommand: () => false,
+        },
+        performance: { now: () => 0 },
+        requestAnimationFrame: (callback: () => void) => { frame = callback; return 1; },
+        cancelAnimationFrame: () => { frame = null; },
+        matchMedia: () => media,
+        getComputedStyle: () => ({ colorScheme: 'light', getPropertyValue: () => '' }),
+        ResizeObserver: class { observe() {} },
+        Option: class { constructor(public text: string, public value: string) {} },
+    }, { filename: APP_JS });
+
+    const editor = byId('editor');
+    const sample = byId('sample');
+    return {
+        editor,
+        storage,
+        saveState: byId('save-state'),
+        /** The "Under the hood" drawer's three panes. */
+        tokens: byId('tokens-out'),
+        ast: byId('ast-out'),
+        html: byId('html-out'),
+        /** Press the "Under the hood" pill: opens the drawer, or closes it when open. */
+        toggleHood() { byId('hood-toggle').dispatch('click'); },
+        closeHood() { byId('hood-close').dispatch('click'); },
+        /** Press "Show N more" or "Show all N" under a long token stream. */
+        showTokens(which: 'more' | 'all') {
+            const button = { dataset: { tokens: which } };
+            byId('tokens-out').dispatch('click', { target: { closest: () => button } });
+        },
+        /** Type into the editor and let the pending animation frame recompile. */
+        type(text: string) {
+            this.typeWithoutFrame(text);
+            this.runFrame();
+        },
+        /** Run the pending animation frame, if any. */
+        runFrame() {
+            const run = frame;
+            frame = null;
+            run?.();
+        },
+        /** Type into the editor, leaving the recompile waiting for its animation frame. */
+        typeWithoutFrame(text: string) {
+            editor.value = text;
+            editor.dispatch('input');
+        },
+        hasPendingFrame: () => frame !== null,
+        /** Pick an entry from the sample menu ('draft' is "Your draft"). */
+        pick(name: string) {
+            sample.value = name;
+            sample.dispatch('change');
+        },
+    };
+}
