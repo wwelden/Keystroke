@@ -27,16 +27,19 @@ function isSameFile(inputPath: string, outputPath: string): boolean {
         return true;
     }
     // statSync follows symlinks, so one device + inode comparison covers both
-    // link kinds. BigInt stats keep 64-bit inode numbers exact. A missing
-    // input is left for the read in compileFile to report.
-    const output = fs.statSync(outputPath, { bigint: true, throwIfNoEntry: false });
-    const input = output && fs.statSync(inputPath, { bigint: true, throwIfNoEntry: false });
-    if (!input || !output) {
+    // link kinds. BigInt stats keep 64-bit inode numbers exact.
+    try {
+        const output = fs.statSync(outputPath, { bigint: true });
+        const input = fs.statSync(inputPath, { bigint: true });
+        // Same test as Node's own fs.cp: a filesystem that reports no inode
+        // numbers (0) can't tell files apart, so it never counts as a match.
+        return Boolean(output.ino && output.dev) && input.dev === output.dev && input.ino === output.ino;
+    } catch {
+        // An output that can't be stat'ed (most often: there is none yet) is
+        // not a reachable link to the input, and an input that can't be is
+        // reported by the read in compileFile.
         return false;
     }
-    // Same test as Node's own fs.cp: a filesystem that reports no inode
-    // numbers (0) can't tell files apart, so it never counts as a match.
-    return Boolean(output.ino && output.dev) && input.dev === output.dev && input.ino === output.ino;
 }
 
 /**

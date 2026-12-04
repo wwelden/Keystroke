@@ -114,21 +114,36 @@ describe('CLI', () => {
             expect(fs.readFileSync(inputPath, 'utf8')).toBe('# Notes\n');
         });
 
-        it('still replaces an existing output on a filesystem that reports no inode numbers', () => {
-            const inputPath = path.join(tmpDir, 'notes.md');
-            fs.writeFileSync(inputPath, '# Notes\n');
-            const outputDir = path.join(tmpDir, 'out');
-            const outputPath = compileFile(inputPath, outputDir);
-            fs.writeFileSync(outputPath, 'stale');
-            // Spy on the real module: `import * as fs` is a read-only view of it.
-            const statSync = jest.spyOn(jest.requireActual('fs'), 'statSync').mockReturnValue({ dev: BigInt(7), ino: BigInt(0) });
+        describe('with stat results from a mocked filesystem', () => {
+            // Every path gets the same stat result, so only its inode number
+            // decides. Spy on the real module: `import * as fs` is a read-only view.
+            const statAs = (ino: number) =>
+                jest.spyOn(jest.requireActual('fs'), 'statSync').mockReturnValue({ dev: BigInt(7), ino: BigInt(ino) });
+            let inputPath: string;
+            let outputPath: string;
 
-            compileFile(inputPath, outputDir);
+            beforeEach(() => {
+                inputPath = path.join(tmpDir, 'notes.md');
+                fs.writeFileSync(inputPath, '# Notes\n');
+                outputPath = compileFile(inputPath, path.join(tmpDir, 'out'));
+                fs.writeFileSync(outputPath, 'stale');
+            });
 
-            expect(statSync).toHaveBeenCalledTimes(2);
-            statSync.mockRestore();
-            expect(fs.readFileSync(outputPath, 'utf8')).toBe(compile('# Notes\n'));
-            expect(fs.readFileSync(inputPath, 'utf8')).toBe('# Notes\n');
+            it('refuses when the input and the output report the same device and inode', () => {
+                statAs(9);
+
+                expect(() => compileFile(inputPath, path.dirname(outputPath))).toThrow(/refusing to overwrite/);
+                expect(fs.readFileSync(outputPath, 'utf8')).toBe('stale');
+            });
+
+            it('still replaces the output on a filesystem that reports no inode numbers', () => {
+                statAs(0);
+
+                compileFile(inputPath, path.dirname(outputPath));
+
+                expect(fs.readFileSync(outputPath, 'utf8')).toBe(compile('# Notes\n'));
+                expect(fs.readFileSync(inputPath, 'utf8')).toBe('# Notes\n');
+            });
         });
 
         it('throws when the input file does not exist', () => {
@@ -140,6 +155,14 @@ describe('CLI', () => {
 
             expect(() => compileFile(path.join(tmpDir, 'src', 'missing.md'), tmpDir)).toThrow(/ENOENT.*open.*missing\.md/);
             expect(fs.readFileSync(path.join(tmpDir, 'missing.html'), 'utf8')).toBe('stale');
+        });
+
+        it('reports the missing input, not the output, when the output cannot be checked', () => {
+            const outputDir = path.join(tmpDir, 'out');
+            fs.mkdirSync(outputDir);
+            fs.symlinkSync('missing.html', path.join(outputDir, 'missing.html')); // a symlink loop
+
+            expect(() => compileFile(path.join(tmpDir, 'missing.md'), outputDir)).toThrow(/ENOENT.*open.*missing\.md/);
         });
     });
 
