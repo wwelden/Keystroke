@@ -36,7 +36,7 @@ export declare class SectionNode extends LaTeXNode {
     level: number;
     title: string;
     constructor(level: number, title: string);
-    renderHTML(): string;
+    renderHTML(ctx?: RenderContext): string;
 }
 /** Plain text content. */
 export declare class TextNode extends LaTeXNode {

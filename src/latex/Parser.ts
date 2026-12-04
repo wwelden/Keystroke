@@ -202,15 +202,31 @@ export class Parser {
     }
 
     private parseSection(level: number): Node {
-        let title = '';
         // \section*{...} is the unnumbered form; the star is not part of the title.
         if (this.peekTokenIs(TokenType.TEXT) && this.peekToken.literal === '*') {
             this.nextToken();
         }
-        if (this.expectPeek(TokenType.LBRACE)) {
-            title = this.readBraceContent();
+        // \section[Short]{Long}: the short title is for the table of contents
+        // and running heads, so the heading shows only the long one.
+        if (this.peekIsOptionalBeforeBrace()) {
+            this.nextToken();
+            this.readBracketContent();
         }
-        return new SectionNode(level, title);
+        let children: Node[] = [];
+        if (this.expectPeek(TokenType.LBRACE)) {
+            ({ children } = this.parseBraceChildren());
+        }
+        // title is the text a plain title displays; nested commands stay as source
+        const title = children
+            .map((child) => (child instanceof CommandNode ? commandSource(child) : child.toString()))
+            .join('');
+        const section = new SectionNode(level, title);
+        // A plain title still renders from `title`. Only a title with
+        // formatting commands needs its parsed children.
+        if (children.some((child) => child instanceof CommandNode)) {
+            section.children = children;
+        }
+        return section;
     }
 
     private parseCommand(): Node {
