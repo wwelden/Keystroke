@@ -98,6 +98,8 @@ LATIN1_ENTITY_NAMES.split(' ').forEach((name, i) => {
 const WINDOWS_1252_C1 = '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F' +
     '\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178';
 const NUMERIC_REFERENCE = /^&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));$/;
+// The characters that end a tag name
+const TAG_NAME_END = /[\t\n\f\r />]/;
 // <script> and <style> hold code and <title> names the page: none of it is
 // document text, and a '<' inside is not a tag. The opening tag must carry
 // the whole name (<style-guide> is another element).
@@ -282,9 +284,11 @@ export class Lexer {
         const type = this.getTokenTypeFromTag(tagName);
         return type === TokenType.TEXT ? unknown : type;
     }
+    // A tag name runs to whitespace, '/' or '>' (as the parser's attribute
+    // scan assumes), so <a-widget> is its own element, not <a>
     readTagName() {
         const position = this.position;
-        while (isLetter(this.ch) || isDigit(this.ch)) {
+        while (this.ch !== EOF_CHAR && !TAG_NAME_END.test(this.ch)) {
             this.readChar();
         }
         return this.input.slice(position, this.position);

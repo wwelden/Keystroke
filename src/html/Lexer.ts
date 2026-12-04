@@ -107,6 +107,9 @@ const WINDOWS_1252_C1 =
 
 const NUMERIC_REFERENCE = /^&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));$/;
 
+// The characters that end a tag name
+const TAG_NAME_END = /[\t\n\f\r />]/;
+
 // <script> and <style> hold code and <title> names the page: none of it is
 // document text, and a '<' inside is not a tag. The opening tag must carry
 // the whole name (<style-guide> is another element).
@@ -318,9 +321,11 @@ export class Lexer {
         return type === TokenType.TEXT ? unknown : type;
     }
 
+    // A tag name runs to whitespace, '/' or '>' (as the parser's attribute
+    // scan assumes), so <a-widget> is its own element, not <a>
     private readTagName(): string {
         const position = this.position;
-        while (isLetter(this.ch) || isDigit(this.ch)) {
+        while (this.ch !== EOF_CHAR && !TAG_NAME_END.test(this.ch)) {
             this.readChar();
         }
         return this.input.slice(position, this.position);

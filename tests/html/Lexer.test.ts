@@ -124,6 +124,37 @@ describe('html Lexer', () => {
       }
     });
 
+    it.each([
+      ['<a-widget>', TokenType.TAG_OPEN],
+      ['</a-widget>', TokenType.TAG_CLOSE],
+      ['<b-btn class="x">', TokenType.TAG_OPEN],
+      ['</b-btn >', TokenType.TAG_CLOSE],
+      ['<b-icon/>', TokenType.TAG_OPEN],
+      ['<p-x>', TokenType.TAG_OPEN],
+      ['<i:con>', TokenType.TAG_OPEN],
+      ['<u.x>', TokenType.TAG_OPEN],
+    ])('lexes %s as a tag with no LaTeX mapping (#130)', (input, type) => {
+      const l = new Lexer(input);
+      expect(l.nextToken()).toMatchObject({ type, literal: input });
+      expect(l.nextToken().type).toBe(TokenType.EOF);
+    });
+
+    it.each([
+      ['<br/>', TokenType.BR],
+      ['<br />', TokenType.BR],
+      ['<p\n>', TokenType.P],
+      ['<a\thref="u">', TokenType.A],
+      ['<hr\f>', TokenType.HR],
+      ['</p >', TokenType.P],
+      ['</b\n>', TokenType.B],
+      ['<B>', TokenType.B],
+      ['<h1', TokenType.H1],
+    ])('ends the tag name of %j at whitespace, "/", ">" or the end of input (#130)', (input, type) => {
+      const l = new Lexer(input);
+      expect(l.nextToken()).toMatchObject({ type, literal: input });
+      expect(l.nextToken().type).toBe(TokenType.EOF);
+    });
+
     it('searches for a missing closing tag once, however many tags are unclosed', () => {
       const l = new Lexer('<style>'.repeat(3) + 'x</script>');
       const exec = jest.spyOn(RegExp.prototype, 'exec');
