@@ -277,6 +277,26 @@ describe('playground draft status', () => {
         expect(page.saveState.textContent).toBe(SAVE_FAILED);
     });
 
+    test('does not call a sample "Draft saved" when storage stops answering after a save', () => {
+        const page = loadPlayground();
+        page.type('first');
+        page.storage.blocked = true;
+        page.type('first, then more');
+        expect(page.saveState.textContent).toBe(SAVE_FAILED);
+
+        // The stored draft can't be read, so the sample becomes the draft. Nothing of it is saved.
+        page.pick('math');
+
+        expect(page.saveState.textContent).toBe(NOT_SAVED_YET);
+        expect(page.saveState.classList.contains('saved')).toBe(false);
+
+        // Once storage answers again, the stored draft still loads as saved.
+        page.storage.blocked = false;
+        page.pick('draft');
+        expect(page.editor.value).toBe('first');
+        expect(page.saveState.textContent).toBe(SAVED);
+    });
+
     // A failed save stays pending and is tried again later. These two check that the
     // retry can only ever write the user's own unsaved draft edit, never a sample.
     test('never saves an unedited sample after a failed first save', () => {

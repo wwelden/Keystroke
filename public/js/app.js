@@ -405,6 +405,8 @@ $e^(i*pi) + 1 = 0$
             // With no saved draft there is nothing to protect, so edits to
             // the sample become the draft.
             editingDraft = isDraft || loadDraft() === null;
+            // A sample that becomes the draft has nothing in storage yet.
+            if (editingDraft) draftSaved = isDraft;
             sourceLabel = editingDraft ? 'your draft' : SAMPLE_NAMES[sample.value];
             // The loaded text replaces any edit that couldn't be saved.
             unsavedEdit = false;
