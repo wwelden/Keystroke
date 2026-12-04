@@ -1,5 +1,6 @@
 // LaTeX parser. Ported from the Go package keystroke/latek/parser.
 // Builds a DocumentNode from the token stream produced by the Lexer.
+import { isLetter } from './Lexer.js';
 import { TokenType, newToken } from './Token.js';
 import { DocumentNode, SectionNode, TextNode, ParagraphNode, CommandNode, EnvironmentNode, ItemNode, TableRowNode, TableCellNode, MathNode, CommentNode, } from './Ast.js';
 /** Commands parsed as child nodes when nested inside formatting commands. */
@@ -489,7 +490,8 @@ export class Parser {
                     braceCount--;
                 }
                 value += tok.literal;
-                text += displayText(tok);
+                // Math keeps a symbol command as its source, as parseMath does
+                text += inMath && isSymbolCommand(tok) ? tok.literal : displayText(tok);
             }
             prev = this.curToken;
             this.nextToken();
@@ -624,6 +626,10 @@ export class Parser {
 /** The text a token displays: an escaped character (\%) shows without its backslash. */
 function displayText(tok) {
     return tok.type === TokenType.TEXT && tok.value !== '' ? tok.value : tok.literal;
+}
+/** True for a symbol command (\textbackslash), not an escaped character (\%). */
+function isSymbolCommand(tok) {
+    return tok.type === TokenType.TEXT && tok.value !== '' && isLetter(tok.literal[1]);
 }
 function isTableRule(type) {
     return type === TokenType.TOPRULE || type === TokenType.MIDRULE || type === TokenType.BOTTOMRULE;

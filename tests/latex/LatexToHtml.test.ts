@@ -662,6 +662,7 @@ describe('LaTeX \\emph, table lines and text symbols (#123)', () => {
         [String.raw`x\textasciicircum 2 \textasciitilde y`, 'x^2 ~y'],
         [String.raw`a\textbackslash{} b \textasciitilde{}c`, String.raw`a\ b ~c`],
         [String.raw`a\textbackslash {}b`, String.raw`a\b`],
+        [String.raw`a\textbackslash   b`, String.raw`a\b`],
         [String.raw`a\textbackslash`, 'a\\'],
         [String.raw`\textbf{a\textbackslash b} c`, String.raw`<strong>a\b</strong> c`],
         [String.raw`\texttt{a\textasciitilde b}`, '<code>a~b</code>'],
@@ -674,9 +675,13 @@ describe('LaTeX \\emph, table lines and text symbols (#123)', () => {
         expect(latexToHtmlBodyOnly(input)).toBe(expected);
     });
 
-    it('keeps a symbol command as source inside math', () => {
-        expect(latexToHtmlBodyOnly(String.raw`$a\textbackslash b$`))
-            .toBe(String.raw`<span class="math-inline"><code>a\textbackslash b</code></span>`);
+    it.each([
+        [String.raw`$a\textbackslash b$`, String.raw`<span class="math-inline"><code>a\textbackslash b</code></span>`],
+        [String.raw`\section{$a\textasciicircum b$ \textbf{x\textasciicircum}}`, String.raw`<h1>$a\textasciicircum b$ <strong>x^</strong></h1>`],
+        [String.raw`\section{$a\textbackslash{}b$ c\textbackslash{}d}`, String.raw`<h1>$a\textbackslash{}b$ c\d</h1>`],
+        [String.raw`\section{\textbf{$a\textasciitilde b$}}`, String.raw`<h1><strong>$a\textasciitilde b$</strong></h1>`],
+    ])('%s keeps a symbol command as source inside math', (input, expected) => {
+        expect(latexToHtmlBodyOnly(input)).toBe(expected);
     });
 
     it('returns the original characters from an HTML -> LaTeX -> HTML round trip', () => {
