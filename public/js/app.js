@@ -213,11 +213,12 @@ $e^(i*pi) + 1 = 0$
     preview.srcdoc = `<!DOCTYPE html><html><head><style id="vars"></style><style>${PREVIEW_CSS}</style></head><body></body></html>`;
 
     // ── Under the hood ─────────────────────────────────────────────
-    // One entry per node, so the pane shows one line per node and the count is
-    // the number of nodes. A value's whitespace (a code block's line breaks and
-    // indentation) is collapsed so it stays on its node's line.
+    // One entry per node shown, so the pane has one line per node and the count
+    // is the number of entries. A line break inside a value (a code block's
+    // lines), with the blank lines and indentation around it, is shown as one
+    // space so the value stays on its node's line.
     function astLines(node, depth = 0, lines = []) {
-        const value = String(node.text || node.value || '').trim().replace(/\s+/g, ' ');
+        const value = String(node.text || node.value || '').trim().replace(/\s*[\n\r\u2028\u2029]\s*/g, ' ');
         lines.push(`${'  '.repeat(depth)}<b>${escapeHtml(node.type)}</b>${value ? ' ' + escapeHtml(value.slice(0, 48)) : ''}\n`);
         for (const child of node.children || []) {
             if (child.type === 'SPACE' || child.type === 'NEWLINE') continue;

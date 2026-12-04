@@ -188,8 +188,8 @@ describe('playground drawer (#136)', () => {
     });
 });
 
-// The drawer's syntax tree (astLines in public/js/app.js): one line per node,
-// and the count in the pane heading is the number of nodes.
+// The drawer's syntax tree (astLines in public/js/app.js): one line per node
+// shown, and the count in the pane heading is the number of those lines.
 describe('playground syntax tree (#138)', () => {
     const FENCE = '```\na\nb\nc\n```';
 
@@ -209,7 +209,23 @@ describe('playground syntax tree (#138)', () => {
         expect(page.el('ast-count').textContent).toBe('2');
     });
 
-    test('the 48-character preview is cut after the whitespace is collapsed', () => {
+    test('spacing inside a line of a value is kept as written', () => {
+        const page = loadPlayground({ draft: '```\nx  =  1\n\ty\u00a0\u00a0z\n```' });
+        page.toggleHood();
+
+        expect(page.ast.textContent).toBe('DOCUMENT document\n  CODE_BLOCK x  =  1 y\u00a0\u00a0z\n');
+        expect(page.el('ast-count').textContent).toBe('2');
+    });
+
+    test('every kind of line break in a value is taken out', () => {
+        const page = loadPlayground({ draft: '```\na\rb\u2028c\u2029d\r\n\r\ne\n```' });
+        page.toggleHood();
+
+        expect(page.ast.textContent).toBe('DOCUMENT document\n  CODE_BLOCK a b c d e\n');
+        expect(page.el('ast-count').textContent).toBe('2');
+    });
+
+    test('the 48-character preview is cut after the line breaks are taken out', () => {
         // Cut first, the second line's indentation would use up the preview.
         const page = loadPlayground({ draft: '```\nfirst\n' + ' '.repeat(60) + 'second\n```' });
         page.toggleHood();
@@ -234,7 +250,7 @@ describe('playground syntax tree (#138)', () => {
         expect(page.el('ast-count').textContent).toBe('2');
     });
 
-    // Holds before and after #138: values with no line breaks or runs of whitespace are untouched.
+    // Holds before and after #138: a value with no line break in it is shown as it was.
     test('a tree without multi-line values reads as it did, with one line and one count per node', () => {
         const page = loadPlayground({ draft: '# Title\n\n- one\n- two\n\n**bold** `a  b`' });
         page.toggleHood();
