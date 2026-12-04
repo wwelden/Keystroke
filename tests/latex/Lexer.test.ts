@@ -124,6 +124,7 @@ describe('latex Lexer', () => {
             ['subparagraph', TokenType.SUBPARAGRAPH],
             ['textbf', TokenType.TEXTBF],
             ['textit', TokenType.TEXTIT],
+            ['emph', TokenType.TEXTIT],
             ['underline', TokenType.UNDERLINE],
             ['sout', TokenType.SOUT],
             ['textsuperscript', TokenType.TEXTSUPERSCRIPT],
@@ -282,6 +283,22 @@ describe('latex Lexer', () => {
             { type: TokenType.TEXT, literal: 'lan' },
             { type: TokenType.ILLEGAL, literal: '😀' },
             { type: TokenType.EOF, literal: '' },
+        ]);
+    });
+
+    // Issue #123: the commands for \ ^ ~ are text. The literal is the source
+    // the command took, with the spaces or empty group that end it.
+    it('lexes text-symbol commands as the characters they print', () => {
+        const l = new Lexer(String.raw`a\textbackslash b\textasciicircum{} c\textasciitilde`);
+        const tokens = Array.from({ length: 7 }, () => l.nextToken());
+        expect(tokens.map((t) => [t.type, t.literal, t.value, t.position, t.spaceBefore])).toEqual([
+            [TokenType.TEXT, 'a', '', 0, false],
+            [TokenType.TEXT, '\\textbackslash ', '\\', 1, false],
+            [TokenType.TEXT, 'b', '', 16, false],
+            [TokenType.TEXT, '\\textasciicircum{}', '^', 17, false],
+            [TokenType.TEXT, 'c', '', 36, true],
+            [TokenType.TEXT, '\\textasciitilde', '~', 37, false],
+            [TokenType.EOF, '', '', 52, false],
         ]);
     });
 });

@@ -374,13 +374,21 @@ export class Parser {
             } else {
                 const start = this.curToken;
                 // booktabs rules (\toprule, \midrule, \bottomrule) draw lines
-                // between rows; they and their optional [width] are not cell content
+                // between rows; they and their optional [width] are not cell content.
+                // Nor are LaTeX's own \hline and \cline{i-j} with its column range.
                 let node: Node | null = null;
-                if (!isTableRule(start.type)) {
+                if (isTableRule(start.type)) {
+                    if (this.peekTokenIs(TokenType.LBRACKET)) {
+                        this.nextToken();
+                        this.readBracketContent();
+                    }
+                } else if (isCommand(start, '\\cline')) {
+                    if (this.peekTokenIs(TokenType.LBRACE)) {
+                        this.nextToken();
+                        this.readBraceContent();
+                    }
+                } else if (!isCommand(start, '\\hline')) {
                     node = this.parseElement();
-                } else if (this.peekTokenIs(TokenType.LBRACKET)) {
-                    this.nextToken();
-                    this.readBracketContent();
                 }
                 this.appendElement(cell.children, node, start, flow);
                 if (this.stoppedOnTerminator(start)) {
@@ -723,6 +731,11 @@ function displayText(tok: Token): string {
 
 function isTableRule(type: TokenType): boolean {
     return type === TokenType.TOPRULE || type === TokenType.MIDRULE || type === TokenType.BOTTOMRULE;
+}
+
+/** True for a command the lexer has no token type for, such as \hline. */
+function isCommand(tok: Token, command: string): boolean {
+    return tok.type === TokenType.COMMAND && tok.literal === command;
 }
 
 /** Nodes that flow inline with text, so whitespace between them is kept. */
