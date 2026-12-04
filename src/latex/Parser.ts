@@ -48,6 +48,19 @@ function newFlowState(): FlowState {
     return { space: false, afterNewline: false, blankLine: false, breaks: new Set() };
 }
 
+/** An itemize or enumerate environment whose content is being parsed. */
+interface OpenList {
+    env: EnvironmentNode;
+    /** An \item has been parsed in it. */
+    hasItem: boolean;
+    /** The number a \setcounter gave its next \item. */
+    next?: number;
+}
+
+// The counter of each enumerate level, outermost first
+const ENUMERATE_COUNTERS = ['enumi', 'enumii', 'enumiii', 'enumiv'];
+const TEX_MAX_COUNTER = 2147483647;
+
 /** Rebuilds the LaTeX source of a parsed nested command for CommandNode.value. */
 function commandSource(node: CommandNode): string {
     if (node.type === TokenType.HREF) {
@@ -72,6 +85,8 @@ export class Parser {
     private failedScanEnd = -1;
     // That scan stopped at a blank line, which only stops a withinParagraph scan.
     private failedScanAtBlankLine = false;
+    // The itemize and enumerate environments being parsed, outermost first
+    private lists: OpenList[] = [];
 
     constructor(lexer: Lexer) {
         this.lexer = lexer;
@@ -198,9 +213,44 @@ export class Parser {
             case TokenType.NEWLINE:
             case TokenType.WHITESPACE:
                 return null;
+            case TokenType.COMMAND:
+                return this.parseEnumerateCounter() ? null : this.parseText();
             default:
                 return this.parseText();
         }
+    }
+
+    /**
+     * Reads \setcounter{enumi}{4} (enumi to enumiv, a whole number) and returns
+     * true; anything else is left unread. It prints nothing: the next \item of
+     * the open enumerate at that level is numbered one more. With no enumerate
+     * open at that level it has no effect, as the counter is reset when one begins.
+     */
+    private parseEnumerateCounter(): boolean {
+        if (this.curToken.literal !== '\\setcounter' || !this.peekTokenIs(TokenType.LBRACE)) {
+            return false;
+        }
+        const state = this.lexer.saveState();
+        const [name, nameEnd, valueStart, value, valueEnd] = Array.from({ length: 5 }, () => this.lexer.nextToken());
+        this.lexer.restoreState(state);
+
+        const level = ENUMERATE_COUNTERS.indexOf(name.literal);
+        const count = Number(value.literal);
+        if (name.type !== TokenType.TEXT || level === -1 || nameEnd.type !== TokenType.RBRACE
+            || valueStart.type !== TokenType.LBRACE || value.type !== TokenType.TEXT || !/^[+-]?[0-9]+$/.test(value.literal)
+            || count < -TEX_MAX_COUNTER || count >= TEX_MAX_COUNTER || valueEnd.type !== TokenType.RBRACE) {
+            return false;
+        }
+
+        // Leave curToken on the closing brace of the value
+        for (let i = 0; i < 6; i++) {
+            this.nextToken();
+        }
+        const list = this.lists.filter(open => open.env.environment === 'enumerate')[level];
+        if (list !== undefined) {
+            list.next = count + 1;
+        }
+        return true;
     }
 
     private parseSection(level: number): Node {
@@ -294,6 +344,11 @@ export class Parser {
             return env;
         }
 
+        const isList = envName === 'itemize' || envName === 'enumerate';
+        if (isList) {
+            this.lists.push({ env, hasItem: false });
+        }
+
         // Parse environment content until \end{environment}
         this.nextToken();
         const flow = newFlowState();
@@ -324,6 +379,9 @@ export class Parser {
         }
         if (!closed) {
             this.errors.push(`unterminated environment: missing \\end{${envName}}`);
+        }
+        if (isList) {
+            this.lists.pop();
         }
 
         env.children = groupParagraphs(env.children, flow);
@@ -411,6 +469,19 @@ export class Parser {
 
     private parseItem(): Node {
         const item = new ItemNode();
+
+        // A \setcounter before the first \item of an enumerate is where the list
+        // starts; before a later one it is that item's own number
+        const list = this.lists[this.lists.length - 1];
+        if (list !== undefined) {
+            if (list.next !== undefined && list.hasItem) {
+                item.value = list.next;
+            } else if (list.next !== undefined) {
+                list.env.start = list.next;
+            }
+            list.hasItem = true;
+            list.next = undefined;
+        }
 
         // Parse content until next \item or end of environment
         this.nextToken();

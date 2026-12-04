@@ -215,6 +215,36 @@ describe('html AST', () => {
       expect(result).toContain('\\begin{enumerate}');
       expect(result).toContain('\\end{enumerate}');
     });
+
+    it('numbers an enumerate from the start and value attributes', () => {
+      const inner = new ListNode(true, { start: '3' });
+      inner.children = [new ListItemNode('b', {})];
+      const first = new ListItemNode('', {});
+      first.children = [new TextNode('a'), inner];
+      const ol = new ListNode(true, { start: '5' });
+      ol.children = [first, new ListItemNode('c', { value: '9' })];
+      const latex = '\\begin{enumerate}\n\\setcounter{enumi}{4}\n\\item a'
+        + '\\begin{enumerate}\n\\setcounter{enumii}{2}\n\\item b\n\\end{enumerate}\n\n'
+        + '\\setcounter{enumi}{8}\n\\item c\n\\end{enumerate}\n';
+      expect(ol.renderLaTeX()).toBe(latex);
+      // Rendering again, or a nested list by itself, starts from the first level
+      expect(ol.renderLaTeX()).toBe(latex);
+      expect(inner.renderLaTeX()).toBe('\\begin{enumerate}\n\\setcounter{enumi}{2}\n\\item b\n\\end{enumerate}\n');
+    });
+
+    it('is back at the first enumerate level after an item fails to render', () => {
+      const broken = new ListItemNode('', {});
+      broken.renderLaTeX = () => {
+        throw new Error('broken item');
+      };
+      const failing = new ListNode(true, {});
+      failing.children = [broken];
+      expect(() => failing.renderLaTeX()).toThrow('broken item');
+
+      const ol = new ListNode(true, { start: '3' });
+      ol.children = [new ListItemNode('a', {})];
+      expect(ol.renderLaTeX()).toContain('\\setcounter{enumi}{2}');
+    });
   });
 
   describe('ListItemNode', () => {

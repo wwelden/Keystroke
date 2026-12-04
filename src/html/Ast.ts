@@ -283,6 +283,77 @@ export class FormattingNode extends HTMLNode {
     }
 }
 
+const TEX_MAX_COUNTER = 2147483647;
+
+// The counter of each enumerate level LaTeX has, and the item numbers its
+// default label in the article class can print, as tectonic compiles them.
+// A letter or roman numeral below 1 prints as nothing, and LaTeX stops at a
+// letter below 0 or past z ("Counter too large"), runs out of memory on a
+// roman numeral a million long, and stops past TeX's largest counter.
+const ENUMERATE_LEVELS = [
+    { counter: "enumi", min: 1 - TEX_MAX_COUNTER, max: TEX_MAX_COUNTER }, // 1.
+    { counter: "enumii", min: 1, max: 26 },      // (a)
+    { counter: "enumiii", min: 1, max: 100000 }, // i.
+    { counter: "enumiv", min: 1, max: 26 },      // A.
+];
+
+// How many enumerate environments the list being rendered is inside of
+let enumerateDepth = 0;
+
+// An integer attribute as a browser reads it: optional whitespace, an optional
+// sign and digits, ignoring what follows ("5", " -2", "+3", "5abc", "3.5")
+function parseInteger(value: string | undefined): number | undefined {
+    const match = /^[ \t\n\f\r]*([+-]?[0-9]+)/.exec(value ?? "");
+    return match ? Number(match[1]) : undefined;
+}
+
+// What to put before each child of an <ol> so LaTeX numbers its items as HTML
+// does: an item shows its own `value`, else one more than the item before it
+// (one less in a `reversed` list), and the first shows the list's `start`
+// (in a `reversed` list without one, the number of items). An item LaTeX would
+// number the same gets nothing.
+//
+// A number the level cannot print is not set, so that item follows on from
+// the one before it; when that cannot be printed either, it starts again at 1.
+function enumerateCounters(list: ListNode): string[] {
+    const level = ENUMERATE_LEVELS[enumerateDepth];
+    if (level === undefined) {
+        // LaTeX has no enumerate this deep, so there is no counter to set
+        return list.children.map(() => "");
+    }
+
+    const items = list.children.filter((child): child is ListItemNode => child instanceof ListItemNode);
+    const step = list.attributes.reversed === undefined ? 1 : -1;
+    const start = parseInteger(list.attributes.start);
+    let html = start ?? (step === 1 ? 1 : items.length); // the number HTML gives the next item
+    let latex = 1; // the number LaTeX gives it
+    // A list that none of the three attributes numbers is left as it was
+    const numbered = start !== undefined || step === -1
+        || items.some(item => parseInteger(item.attributes.value) !== undefined);
+
+    return list.children.map(child => {
+        if (!(child instanceof ListItemNode)) {
+            return "";
+        }
+
+        let number: number;
+        if (child.implied && start !== undefined) {
+            // `start` is the number of the first <li>, so content before it is one back
+            number = html - step;
+        } else {
+            number = parseInteger(child.attributes.value) ?? html;
+            html = number + step;
+        }
+        if (number < level.min || number > level.max) {
+            number = numbered && (latex < level.min || latex > level.max) ? 1 : latex;
+        }
+
+        const counter = number === latex ? "" : "\\setcounter{" + level.counter + "}{" + (number - 1) + "}\n";
+        latex = number + 1;
+        return counter;
+    });
+}
+
 // UL and OL tags
 export class ListNode extends HTMLNode {
     public ordered: boolean;
@@ -298,18 +369,30 @@ export class ListNode extends HTMLNode {
     }
 
     renderLaTeX(): string {
-        const env = this.ordered ? "enumerate" : "itemize";
-        let result = "\\begin{" + env + "}\n";
-        for (const child of this.children) {
-            result += child.renderLaTeX();
+        if (!this.ordered) {
+            return "\\begin{itemize}\n" + this.children.map(child => child.renderLaTeX()).join("") + "\\end{itemize}\n";
         }
-        result += "\\end{" + env + "}\n";
+
+        const counters = enumerateCounters(this);
+        let result = "\\begin{enumerate}\n";
+        enumerateDepth++;
+        try {
+            this.children.forEach((child, i) => {
+                result += counters[i] + child.renderLaTeX();
+            });
+        } finally {
+            enumerateDepth--;
+        }
+        result += "\\end{enumerate}\n";
         return result;
     }
 }
 
 // LI tags
 export class ListItemNode extends HTMLNode {
+    // True for an item the parser made to hold content that is outside any <li>
+    public implied = false;
+
     constructor(content: string = "", attributes: Attributes = {}) {
         super({ type: TokenType.LI, tagName: "li", content, attributes });
     }

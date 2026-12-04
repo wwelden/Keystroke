@@ -153,7 +153,7 @@ export class EnvironmentNode extends LaTeXNode {
             case 'itemize':
                 return '<ul>\n' + content + '</ul>\n';
             case 'enumerate':
-                return '<ol>\n' + content + '</ol>\n';
+                return '<ol' + (this.start === undefined ? '' : ' start="' + this.start + '"') + '>\n' + content + '</ol>\n';
             case 'quote':
                 return '<blockquote>\n' + content + '</blockquote>\n';
             case 'verbatim': // no options, so it renders as a plain listing
@@ -178,7 +178,8 @@ export class ItemNode extends LaTeXNode {
         super(TokenType.ITEM, '', []);
     }
     renderHTML(ctx = {}) {
-        return '<li>' + this.renderChildrenHTML(ctx) + '</li>\n';
+        const value = this.value === undefined ? '' : ' value="' + this.value + '"';
+        return '<li' + value + '>' + this.renderChildrenHTML(ctx) + '</li>\n';
     }
 }
 /** A table row; rows are separated by \\, cells by &. */

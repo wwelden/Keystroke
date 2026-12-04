@@ -54,6 +54,7 @@ export declare class ListNode extends HTMLNode {
     renderLaTeX(): string;
 }
 export declare class ListItemNode extends HTMLNode {
+    implied: boolean;
     constructor(content?: string, attributes?: Attributes);
     renderLaTeX(): string;
 }
