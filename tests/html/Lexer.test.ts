@@ -318,13 +318,16 @@ describe('html Lexer', () => {
       // decoded whitespace collapses like written whitespace; U+00A0 does not
       ['<p>a&#32;&#10;&#9;b &#x20; c</p>', '<p>a \n\tb   c</p>'],
       ['<p>a&#160;&#xA0;b</p>', '<p>a&nbsp;&nbsp;b</p>'],
-      ['<pre><code class="language-&#103;o">x</code></pre>', '<pre><code class="language-go">x</code></pre>'],
       // attribute values too: a reference adds nothing a written character could not
       ['<a href="x&#125;y&#92;z&#123;&#37;&#35;">t</a>', '<a href="x}y\\z{%#">t</a>'],
       ['<a href="a&#32;b&#10;c">t</a>', '<a href="a b\nc">t</a>'],
       ["<a href='a&#39;b&#34;c'>t</a>", "<a href='a&apos;b&quot;c'>t</a>"],
     ])('%j renders like the literal %j', (references, written) => {
       expect(htmlToLatexBodyOnly(references)).toBe(htmlToLatexBodyOnly(written));
+    });
+
+    it('decodes references in the class a listing takes its language from', () => {
+      expect(htmlToLatexBodyOnly('<pre class="language-&#103;o">x</pre>')).toContain('[language=go]');
     });
 
     it('does not let a decoded "<" start a tag', () => {
