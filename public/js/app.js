@@ -319,7 +319,8 @@ $e^(i*pi) + 1 = 0$
 
         // Save first, so a failure further down can never lose an edit.
         if (unsavedEdit && editingDraft) saveDraft();
-        unsavedEdit = false;
+        // An edit that couldn't be saved stays pending, so the next update tries again.
+        unsavedEdit = saveFailed;
         renderSaveState();
 
         writeProof();
@@ -338,7 +339,8 @@ $e^(i*pi) + 1 = 0$
     const DRAFT_KEY = 'keystroke:md';
     let editingDraft = true;
     let unsavedEdit = false;
-    let draftSaved = false;
+    let draftSaved = false;  // a draft exists in storage
+    let saveFailed = false;  // the last save threw, so storage is behind the editor
     let draftOption = null;
     let sourceLabel = 'your draft';
 
@@ -354,18 +356,21 @@ $e^(i*pi) + 1 = 0$
     }
 
     function saveDraft() {
-        try { localStorage.setItem(DRAFT_KEY, editor.value); } catch (_) { return; }
+        // Writes throw when storage is full or blocked; the older draft stays in storage.
+        try { localStorage.setItem(DRAFT_KEY, editor.value); } catch (_) { saveFailed = true; return; }
+        saveFailed = false;
         draftSaved = true;
         showDraftOption();
     }
 
     function renderSaveState() {
         setText(sourceName, sourceLabel);
-        const saved = editingDraft && draftSaved;
+        const saved = editingDraft && draftSaved && !saveFailed;
         saveState.classList.toggle('saved', saved);
         saveState.classList.toggle('unsaved', !editingDraft);
         // Only touch the live region when the message changes, so it isn't re-announced per keystroke.
         setText(saveState, !editingDraft ? 'Sample · edits aren’t saved'
+            : saveFailed ? 'Couldn’t save draft'
             : saved ? 'Draft saved' : 'Edits save in this browser');
     }
 
@@ -403,8 +408,12 @@ $e^(i*pi) + 1 = 0$
             // With no saved draft there is nothing to protect, so edits to
             // the sample become the draft.
             editingDraft = isDraft || loadDraft() === null;
+            // A sample that becomes the draft has nothing in storage yet.
+            if (editingDraft) draftSaved = isDraft;
             sourceLabel = editingDraft ? 'your draft' : SAMPLE_NAMES[sample.value];
+            // The loaded text replaces any edit that couldn't be saved.
             unsavedEdit = false;
+            saveFailed = false;
             editor.value = text;
             editor.scrollTop = 0;
             update();
