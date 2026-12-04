@@ -6,6 +6,8 @@ import {
   Converter,
   Renderer,
   DocumentNode,
+  TextNode,
+  BreakNode,
   h1ToSection,
   h2ToSubsection,
   h3ToSubsubsection,
@@ -14,6 +16,7 @@ import {
   codeToTexttt,
   linkToHref,
 } from '../../src/html';
+import type { Node } from '../../src/html';
 import { latexToHtml } from '../../src/latex';
 import { compile } from '../../src';
 
@@ -398,5 +401,10 @@ describe('htmlToLatexBodyOnly line breaks', () => {
     expect(new Renderer().renderWithCustomPreamble(document, '\\documentclass{book}')).toBe(
       '\\documentclass{book}\n\\begin{document}\n\n' + body + '\\end{document}',
     );
+  });
+
+  it('still renders a missing document child as nothing', () => {
+    const document = new DocumentNode([new TextNode('a'), null as unknown as Node, new BreakNode(), new TextNode('b')]);
+    expect(new Renderer().renderBodyOnly(document)).toBe('a\n\nb');
   });
 });

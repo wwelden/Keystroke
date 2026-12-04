@@ -32,7 +32,8 @@ export function renderFlow(
     let lineOpen = false;
 
     for (const node of nodes) {
-        const type = "type" in node ? node.type : undefined;
+        // Renderer.render accepts a missing node, so one may be among these
+        const type = node != null && "type" in node ? node.type : undefined;
         if (type === TokenType.BR && !lineOpen) {
             continue;
         }
