@@ -103,7 +103,11 @@ linkToHref("url", "text");         // \href{url}{text}
   plain text of everything in it (`<pre><code>a_b</code></pre>` → `a_b`), since
   `lstlisting` prints its body verbatim. Code containing `\end{lstlisting}` gets its
   backslash through an `escapeinside` escape, so the listing doesn't end early.
-- The parser is forgiving of malformed HTML and never throws.
+- The parser is forgiving of malformed HTML: unclosed and mismatched tags convert without
+  throwing. Deep nesting is the exception: a couple of thousand nested `<b>` tags (in Node;
+  the depth varies by tag and engine) overflow the call stack and throw the engine's stack
+  overflow error (a `RangeError` in Node and Chrome), until a depth cap lands (#108). Catch
+  errors when converting HTML you don't control.
 - Table columns default to left-aligned (`l`).
 - Code blocks take a language from `class="language-xxx"`.
 - Text keeps its spaces: whitespace runs collapse to one space, except inside `<pre>`.

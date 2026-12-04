@@ -104,6 +104,15 @@ describe('package.json', () => {
     it('bin points at the built CLI', () => {
         expect(fs.existsSync(path.join(ROOT, pkg.bin.keystroke))).toBe(true);
     });
+
+    // The LICENSE file is the license; the metadata that tooling reads must name the same one (#145).
+    it('license matches the LICENSE file, and the lockfile agrees', () => {
+        const title = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8').split('\n')[0].trim();
+        const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
+        expect(title).toBe('MIT License');
+        expect(pkg.license).toBe('MIT');
+        expect(lock.packages[''].license).toBe(pkg.license);
+    });
 });
 
 describe('entry points resolve in Node ESM', () => {
