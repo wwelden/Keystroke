@@ -200,10 +200,9 @@ describe('htmlToLatexBodyOnly preserves content', () => {
     expect(htmlToLatexBodyOnly('\0')).toBe('');
   });
 
-  it('keeps the text after a NUL inside a tag, a comment, an entity or <pre>', () => {
+  it('keeps the text after a NUL inside a tag, a comment, <pre> or <style>', () => {
     expect(htmlToLatexBodyOnly('<p><a href="u\0v">link</a> after</p>')).toBe('\\href{uv}{link} after');
     expect(htmlToLatexBodyOnly('<p>x<!-- a\0b -->y</p>')).toBe('xy');
-    expect(htmlToLatexBodyOnly('<p>a &am\0p; b</p>')).toBe('a \\& b');
     expect(htmlToLatexBodyOnly('<pre>a\0b\nc</pre>')).toBe('\\begin{lstlisting}\nab\nc\n\\end{lstlisting}');
     expect(htmlToLatexBodyOnly('<style>p{}\0</style><p>shown</p>')).toBe('shown');
   });

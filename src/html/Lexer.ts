@@ -168,8 +168,8 @@ export class Lexer {
 
     constructor(input: string) {
         // '\0' marks end of input below, so a NUL in the source would end the
-        // scan early. Drop it, as HTML parsers do in body text: U+FFFD in its
-        // place would not compile under pdfLaTeX.
+        // scan early. Drop it everywhere: U+FFFD in its place would not
+        // compile under pdfLaTeX.
         this.input = input.includes('\0') ? input.replace(/\0/g, '') : input;
         this.position = 0;
         this.readPosition = 0;
