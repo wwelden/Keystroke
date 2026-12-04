@@ -109,7 +109,11 @@ linkToHref("url", "text");         // \href{url}{text}
   overflow error (a `RangeError` in Node and Chrome), until a depth cap lands (#108). Catch
   errors when converting HTML you don't control.
 - Table columns default to left-aligned (`l`).
-- Code blocks take a language from `class="language-xxx"`.
+- Code blocks take a language from `class="language-xxx"` on `<pre>`, or else on the
+  `<code>` that is its only content (`<pre><code class="language-go">`). The language is
+  passed to `listings` only when `listings` defines it (`go`, `python`, `bash`, …), or
+  under its `listings` name for a few common aliases (`py`, `shell`, `cpp`); any other
+  (`javascript`, `ts`, `rust`) is left out, since it would stop the LaTeX compile.
 - Text keeps its spaces: whitespace runs collapse to one space, except inside `<pre>`.
 - Tags with no LaTeX mapping (`<div>`, `<span>`, `<thead>`, `<tbody>`, `<img>`, unknown
   tags, comments) are dropped and their content kept.

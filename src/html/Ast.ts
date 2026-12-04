@@ -337,8 +337,9 @@ export class PreNode extends HTMLNode {
         // descendants: LaTeX markup or escapes would show up as literal code
         let code = verbatimText(this);
         const options: string[] = [];
-        if (this.language !== "") {
-            options.push("language=" + this.language);
+        const language = listingsLanguage(this.language);
+        if (language !== "") {
+            options.push("language=" + language);
         }
         // The listing ends at the first \end{lstlisting} in its body, so a
         // terminator in the code has its backslash typeset through an escape
@@ -363,6 +364,39 @@ export class PreNode extends HTMLNode {
 }
 
 const LISTING_END = "\\end{lstlisting}";
+
+// The languages listings (as of 1.8d) loads by name alone, in lower case.
+// Assembler, Basic and Lua are missing because they need a dialect, and Reduce
+// because loading it fails.
+const LISTINGS_LANGUAGES = new Set([
+    "abap", "acm", "acmscript", "acsl", "ada", "algol", "ant", "awk", "bash", "c", "c++", "caml", "cil",
+    "clean", "cobol", "comal 80", "command.com", "comsol", "csh", "delphi", "eiffel", "elan", "elisp",
+    "erlang", "euphoria", "fortran", "gap", "gcl", "gnuplot", "go", "hansl", "haskell", "html", "idl",
+    "inform", "java", "jvmis", "ksh", "lingo", "lisp", "llvm", "logo", "make", "mathematica", "matlab",
+    "mercury", "metapost", "miranda", "mizar", "ml", "modula-2", "mupad", "nastran", "oberon-2", "ocl",
+    "octave", "oorexx", "oz", "pascal", "perl", "php", "pl/i", "plasm", "postscript", "pov", "prolog",
+    "promela", "pstricks", "python", "r", "rexx", "rsl", "ruby", "s", "sas", "scala", "scilab", "sh",
+    "shelxl", "simula", "sparql", "sql", "swift", "tcl", "tcltk", "tex", "vbscript", "verilog", "vhdl",
+    "vrml", "xml", "xslt",
+]);
+
+// Names highlighters use for a language that listings has under another name
+const LISTINGS_ALIASES = new Map([
+    ["py", "Python"], ["python3", "Python"], ["shell", "bash"], ["zsh", "bash"], ["cpp", "C++"],
+    ["golang", "Go"], ["rb", "Ruby"], ["hs", "Haskell"], ["makefile", "make"],
+]);
+
+// The name to give listings for a code block's language, or "" when it has
+// none: asking listings for a language it does not define stops the compile.
+// listings matches names without regard to case, so a name it defines is
+// passed through as written.
+function listingsLanguage(language: string): string {
+    const name = language.replace(/[A-Z]/g, c => c.toLowerCase());
+    if (LISTINGS_LANGUAGES.has(name)) {
+        return language;
+    }
+    return LISTINGS_ALIASES.get(name) ?? "";
+}
 
 // The text a node displays, without LaTeX markup or escaping
 function verbatimText(node: Node): string {
