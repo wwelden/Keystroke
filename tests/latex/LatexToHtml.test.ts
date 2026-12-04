@@ -21,6 +21,7 @@ import {
     MathNode,
     Lexer,
 } from '../../src/latex';
+import { htmlToLatexBodyOnly } from '../../src/html';
 
 describe('latex public API', () => {
     it('renders a starred section as a heading with its title (#68)', () => {
@@ -641,5 +642,71 @@ describe('tabular column specification (#65)', () => {
         [String.raw`\begin{tabular}{p{2cm}l}A & B \\\end{tabular}`],
     ])('drops the spec from %s', (input) => {
         expect(latexToHtmlBodyOnly(input)).toBe('<table>\n<tr><td>A</td><td>B</td></tr>\n</table>');
+    });
+});
+
+// Issue #123: \emph, the \hline and \cline table lines, and the commands the
+// HTML -> LaTeX converter writes for \ ^ ~ were printed as LaTeX source.
+describe('LaTeX \\emph, table lines and text symbols (#123)', () => {
+    it.each([
+        [String.raw`\emph{x} a\textbackslash b`, String.raw`<em>x</em> a\b`],
+        [String.raw`\textbf{\emph{x} y}`, '<strong><em>x</em> y</strong>'],
+        [String.raw`\section{An \emph{x}}`, '<h1>An <em>x</em></h1>'],
+    ])('%s renders \\emph as emphasis', (input, expected) => {
+        expect(latexToHtmlBodyOnly(input)).toBe(expected);
+    });
+
+    // A control word takes the spaces after it; an empty group ends it and
+    // keeps them.
+    it.each([
+        [String.raw`x\textasciicircum 2 \textasciitilde y`, 'x^2 ~y'],
+        [String.raw`a\textbackslash{} b \textasciitilde{}c`, String.raw`a\ b ~c`],
+        [String.raw`a\textbackslash {}b`, String.raw`a\b`],
+        [String.raw`a\textbackslash   b`, String.raw`a\b`],
+        [String.raw`a\textbackslash`, 'a\\'],
+        [String.raw`\textbf{a\textbackslash b} c`, String.raw`<strong>a\b</strong> c`],
+        [String.raw`\texttt{a\textasciitilde b}`, '<code>a~b</code>'],
+        [String.raw`\section{a\textasciicircum b}`, '<h1>a^b</h1>'],
+        [String.raw`\href{http://e.com/\textasciitilde u}{x}`, '<a href="http://e.com/~u">x</a>'],
+        // The text around a symbol is still escaped
+        [String.raw`<b>a\textbackslash b</b>`, String.raw`&lt;b&gt;a\b&lt;/b&gt;`],
+        [String.raw`\begin{tabular}{ll}a\textbackslash & b \\\end{tabular}`, '<table>\n<tr><td>a\\</td><td>b</td></tr>\n</table>'],
+    ])('%s renders the symbol as its character', (input, expected) => {
+        expect(latexToHtmlBodyOnly(input)).toBe(expected);
+    });
+
+    it.each([
+        [String.raw`$a\textbackslash b$`, String.raw`<span class="math-inline"><code>a\textbackslash b</code></span>`],
+        [String.raw`\section{$a\textasciicircum b$ \textbf{x\textasciicircum}}`, String.raw`<h1>$a\textasciicircum b$ <strong>x^</strong></h1>`],
+        [String.raw`\section{$a\textbackslash{}b$ c\textbackslash{}d}`, String.raw`<h1>$a\textbackslash{}b$ c\d</h1>`],
+        [String.raw`\section{\textbf{$a\textasciitilde b$}}`, String.raw`<h1><strong>$a\textasciitilde b$</strong></h1>`],
+    ])('%s keeps a symbol command as source inside math', (input, expected) => {
+        expect(latexToHtmlBodyOnly(input)).toBe(expected);
+    });
+
+    it('returns the original characters from an HTML -> LaTeX -> HTML round trip', () => {
+        const latex = htmlToLatexBodyOnly('<p>a\\b x^2 ~y</p>');
+        expect(latex).toContain(String.raw`\textbackslash`);
+        expect(latexToHtmlBodyOnly(latex)).toBe('a\\b x^2 ~y');
+    });
+
+    it.each([
+        ['\\begin{tabular}{|l|l|}\n\\hline\na & b \\\\\n\\hline\n\\end{tabular}', '<table>\n<tr><td>a</td><td>b</td></tr>\n</table>'],
+        [String.raw`\begin{tabular}{ll}\hline\hline a & b \\ \cline{1-2} c & d \\ \hline\end{tabular}`, '<table>\n<tr><td>a</td><td>b</td></tr>\n<tr><td>c</td><td>d</td></tr>\n</table>'],
+        [String.raw`\begin{tabular}{ll}a & b \\ \cline{2-2}\end{tabular}`, '<table>\n<tr><td>a</td><td>b</td></tr>\n</table>'],
+        // Only the booktabs rules take an optional [width]
+        [String.raw`\begin{tabular}{ll}\hline [x] & b \\\end{tabular}`, '<table>\n<tr><td>[x]</td><td>b</td></tr>\n</table>'],
+    ])('keeps \\hline and \\cline out of the cells of %j', (input, expected) => {
+        expect(latexToHtmlBodyOnly(input)).toBe(expected);
+    });
+
+    it.each([
+        [String.raw`\foo{x} \emphasis{y} a\textbackslashes b`, String.raw`\foo{x} \emphasis{y} a\textbackslashes b`],
+        [String.raw`\textasciicircumflex \hlinefill`, String.raw`\textasciicircumflex \hlinefill`],
+        [String.raw`\begin{tabular}{ll}\hlines a & \clines{1-2} b \\\end{tabular}`, '<table>\n<tr><td>\\hlines a</td><td>\\clines{1-2} b</td></tr>\n</table>'],
+        // Table lines mean nothing outside a table, where they stay as written
+        [String.raw`a \hline b \cline{1-2}`, String.raw`a \hline b \cline{1-2}`],
+    ])('renders %s as before', (input, expected) => {
+        expect(latexToHtmlBodyOnly(input)).toBe(expected);
     });
 });

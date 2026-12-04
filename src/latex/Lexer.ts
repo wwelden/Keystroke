@@ -11,6 +11,14 @@ const EOF_CHAR = '\0';
 // Special characters that a backslash turns back into literal text.
 const ESCAPABLE: ReadonlySet<string> = new Set(['#', '$', '%', '&', '_', '{', '}']);
 
+// Commands that print one character LaTeX has no backslash escape for. The
+// HTML -> LaTeX converter writes these for \, ^ and ~.
+const TEXT_SYMBOLS: ReadonlyMap<string, string> = new Map([
+    ['textbackslash', '\\'],
+    ['textasciicircum', '^'],
+    ['textasciitilde', '~'],
+]);
+
 export class Lexer {
     private input: string;
     private position: number;     // current position in input (points to current char)
@@ -166,6 +174,21 @@ export class Lexer {
         }
 
         const commandName = this.readIdentifier();
+
+        // A symbol command is literal text too. As a control word it takes
+        // the spaces after it ("a\textbackslash b" is "a\b"); an empty group
+        // ends it and keeps them ("\textbackslash{} b" is "\ b"). Both are
+        // part of the literal, so the next token starts where this one ends.
+        const symbol = TEXT_SYMBOLS.get(commandName);
+        if (symbol !== undefined) {
+            this.skipWhitespace();
+            if (this.chIs('{') && this.peekChar() === '}') {
+                this.readChar();
+                this.readChar();
+            }
+            return newTokenWithValue(TokenType.TEXT, this.input.slice(position, this.position), symbol);
+        }
+
         const fullCommand = this.input.slice(position, this.position);
 
         return newToken(this.getCommandType(commandName), fullCommand);
@@ -180,6 +203,7 @@ export class Lexer {
             case 'subparagraph': return TokenType.SUBPARAGRAPH;
             case 'textbf': return TokenType.TEXTBF;
             case 'textit': return TokenType.TEXTIT;
+            case 'emph': return TokenType.TEXTIT;
             case 'underline': return TokenType.UNDERLINE;
             case 'sout': return TokenType.SOUT;
             case 'textsuperscript': return TokenType.TEXTSUPERSCRIPT;

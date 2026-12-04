@@ -1,7 +1,7 @@
 // LaTeX parser. Ported from the Go package keystroke/latek/parser.
 // Builds a DocumentNode from the token stream produced by the Lexer.
 
-import { Lexer } from './Lexer.js';
+import { Lexer, isLetter } from './Lexer.js';
 import { Token, TokenType, newToken } from './Token.js';
 import {
     Node,
@@ -374,13 +374,21 @@ export class Parser {
             } else {
                 const start = this.curToken;
                 // booktabs rules (\toprule, \midrule, \bottomrule) draw lines
-                // between rows; they and their optional [width] are not cell content
+                // between rows; they and their optional [width] are not cell content.
+                // Nor are LaTeX's own \hline and \cline{i-j} with its column range.
                 let node: Node | null = null;
-                if (!isTableRule(start.type)) {
+                if (isTableRule(start.type)) {
+                    if (this.peekTokenIs(TokenType.LBRACKET)) {
+                        this.nextToken();
+                        this.readBracketContent();
+                    }
+                } else if (isCommand(start, '\\cline')) {
+                    if (this.peekTokenIs(TokenType.LBRACE)) {
+                        this.nextToken();
+                        this.readBraceContent();
+                    }
+                } else if (!isCommand(start, '\\hline')) {
                     node = this.parseElement();
-                } else if (this.peekTokenIs(TokenType.LBRACKET)) {
-                    this.nextToken();
-                    this.readBracketContent();
                 }
                 this.appendElement(cell.children, node, start, flow);
                 if (this.stoppedOnTerminator(start)) {
@@ -566,7 +574,8 @@ export class Parser {
                     braceCount--;
                 }
                 value += tok.literal;
-                text += displayText(tok);
+                // Math keeps a symbol command as its source, as parseMath does
+                text += inMath && isSymbolCommand(tok) ? tok.literal : displayText(tok);
             }
 
             prev = this.curToken;
@@ -721,8 +730,18 @@ function displayText(tok: Token): string {
     return tok.type === TokenType.TEXT && tok.value !== '' ? tok.value : tok.literal;
 }
 
+/** True for a symbol command (\textbackslash), not an escaped character (\%). */
+function isSymbolCommand(tok: Token): boolean {
+    return tok.type === TokenType.TEXT && tok.value !== '' && isLetter(tok.literal[1]);
+}
+
 function isTableRule(type: TokenType): boolean {
     return type === TokenType.TOPRULE || type === TokenType.MIDRULE || type === TokenType.BOTTOMRULE;
+}
+
+/** True for a command the lexer has no token type for, such as \hline. */
+function isCommand(tok: Token, command: string): boolean {
+    return tok.type === TokenType.COMMAND && tok.literal === command;
 }
 
 /** Nodes that flow inline with text, so whitespace between them is kept. */
