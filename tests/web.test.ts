@@ -204,6 +204,162 @@ describe('playground proof fonts (#140)', () => {
     });
 });
 
+// The source overlay (highlightLine in public/js/app.js) is HTML drawn under a
+// transparent textarea, one line of it per line typed. Its text has to be the
+// text typed, or the colours drift away from the characters they belong to.
+describe('playground source highlighting (#137)', () => {
+    /** The overlay for a document, without the newline the page adds after the last line. */
+    const overlayOf = (md: string) => {
+        const overlay = loadPlayground({ draft: md }).el('highlight');
+        return { html: overlay.innerHTML.slice(0, -1), text: overlay.textContent.slice(0, -1) };
+    };
+    const highlight = (line: string) => overlayOf(line).html;
+
+    const mark = (text: string) => `<span class="hl-m">${text}</span>`;
+    const code = (text: string) => `<span class="hl-c">${text}</span>`;
+    const em = (text: string) => `<em>${text}</em>`;
+
+    /** What is wrong with the tags in a line of the overlay, or '' when each is closed by its own kind, innermost first. */
+    const nestingFault = (html: string) => {
+        const open: string[] = [];
+        for (const [tag, closing, name] of html.matchAll(/<(\/?)(\w*)[^>]*>/g)) {
+            if (!/^<(span class="hl-[a-z]"|\/span|em|\/em)>$/.test(tag)) return `${tag} is not a tag the highlighter writes`;
+            if (!closing) open.push(name);
+            else if (open.pop() !== name) return `${tag} closes a tag that is not the innermost open one`;
+        }
+        return open.length ? `<${open.pop()}> is never closed` : '';
+    };
+
+    test('emphasis is not looked for inside code spans', () => {
+        expect(highlight('`a*b` and `c*d`')).toBe(`${code('`a*b`')} and ${code('`c*d`')}`);
+        expect(highlight('$a_b$ and $c_d$')).toBe('<span class="hl-x">$a_b$</span> and <span class="hl-x">$c_d$</span>');
+        expect(highlight('`[a](b)`')).toBe(code('`[a](b)`'));
+    });
+
+    test('a mark opened before a code span does not close inside it', () => {
+        expect(highlight('2 * 3 and `a*b`')).toBe(`2 * 3 and ${code('`a*b`')}`);
+        expect(highlight('**a `b** c`')).toBe(`**a ${code('`b** c`')}`);
+        expect(highlight('f(_a, `b_`)')).toBe(`f(_a, ${code('`b_`')})`);
+        expect(highlight('x $5 and `a$b`')).toBe(`x $5 and ${code('`a$b`')}`);
+        expect(highlight('[a `b](c) d`')).toBe(`[a ${code('`b](c) d`')}`);
+    });
+
+    test('a mark opened before a link or a math span does not close inside it', () => {
+        const link = (text: string, url: string) => `${mark('[')}${text}${mark('](')}<span class="hl-u">${url}</span>${mark(')')}`;
+
+        expect(highlight('*[a](b*c)*')).toBe(`${mark('*')}${em(link('a', 'b*c'))}${mark('*')}`);
+        expect(highlight('_x [a](b_c) y_')).toBe(`${mark('_')}${em(`x ${link('a', 'b_c')} y`)}${mark('_')}`);
+        expect(highlight('2 * 3 = $2*3$')).toBe('2 * 3 = <span class="hl-x">$2*3$</span>');
+        expect(highlight('**a $b** c$')).toBe('**a <span class="hl-x">$b** c$</span>');
+    });
+
+    test('bold inside emphasis keeps its marks, and the emphasis stays one span', () => {
+        expect(highlight('*a **b** c*')).toBe(`${mark('*')}${em(`a ${mark('**')}b${mark('**')} c`)}${mark('*')}`);
+        expect(highlight('_a ~~b~~ *c*_')).toBe(
+            `${mark('_')}${em(`a ${mark('~~')}b${mark('~~')} ${mark('*')}${em('c')}${mark('*')}`)}${mark('_')}`);
+        expect(highlight('**a ~~b~~ c**')).toBe(`${mark('**')}a ${mark('~~')}b${mark('~~')} c${mark('**')}`);
+    });
+
+    test('emphasis right after bold or strikethrough is still found', () => {
+        expect(highlight('**a***b*')).toBe(`${mark('**')}a${mark('**')}${mark('*')}${em('b')}${mark('*')}`);
+        expect(highlight('~~a~~*b*')).toBe(`${mark('~~')}a${mark('~~')}${mark('*')}${em('b')}${mark('*')}`);
+        // A star after two that closed nothing is still not an opener.
+        expect(highlight('**a*')).toBe('**a*');
+    });
+
+    // A mark that has been found is held out of the line behind a numbered placeholder
+    // between two NULs while the rest is searched.
+    test('a NUL typed in the text is not taken for a held mark', () => {
+        const looksHeld = '\x000\x00 \x001\x00';  // what the first two placeholders look like
+        const typed = 'nul \0 and `c\0d` *\0* `e` ' + looksHeld;
+
+        expect(highlight(typed)).toBe(
+            `nul \0 and ${code('`c\0d`')} ${mark('*')}${em('\0')}${mark('*')} ${code('`e`')} ${looksHeld}`);
+    });
+
+    test('emphasis does not run from a link\'s text into its address', () => {
+        expect(highlight('[a*b](c*d)')).toBe(`${mark('[')}a*b${mark('](')}<span class="hl-u">c*d</span>${mark(')')}`);
+    });
+
+    test('an uppercase checked box is marked like a lowercase one', () => {
+        expect(highlight('- [X] done')).toBe(`${mark('- [X] ')}done`);
+        expect(highlight('- [x] done')).toBe(`${mark('- [x] ')}done`);
+        expect(highlight('  - [ ] todo')).toBe(`  ${mark('- [ ] ')}todo`);
+    });
+
+    test('a list marker is not read as the start of emphasis', () => {
+        expect(highlight('* item *x*')).toBe(`${mark('* ')}item ${mark('*')}${em('x')}${mark('*')}`);
+    });
+
+    // Held before #137 too: marks inside marks are still found.
+    test('code, emphasis and links inside other marks are still highlighted', () => {
+        expect(highlight('**bold `code` and _em_**')).toBe(
+            `${mark('**')}bold ${code('`code`')} and ${mark('_')}${em('em')}${mark('_')}${mark('**')}`);
+        expect(highlight('[*a*](url)')).toBe(
+            `${mark('[')}${mark('*')}${em('a')}${mark('*')}${mark('](')}<span class="hl-u">url</span>${mark(')')}`);
+        expect(highlight('~~gone~~ and snake_case_name')).toBe(`${mark('~~')}gone${mark('~~')} and snake_case_name`);
+        expect(highlight('1. *one*')).toBe(`${mark('1. ')}${mark('*')}${em('one')}${mark('*')}`);
+    });
+
+    test('headings, quotes and rules are highlighted whole', () => {
+        expect(highlight('## A *b* `c`')).toBe(`${mark('## ')}<span class="hl-h">A *b* \`c\`</span>`);
+        expect(highlight('> a *b*')).toBe(`${mark('&gt; ')}<span class="hl-q">a *b*</span>`);
+        expect(highlight('---')).toBe(mark('---'));
+    });
+
+    test('markup typed in the editor is escaped, in and out of marks', () => {
+        const typed = '<img src=x onerror=alert(1)> *<b>* `<i>` [<u>](<script>) **"q" & \'r\'**';
+
+        expect(highlight(typed)).toBe(
+            '&lt;img src=x onerror=alert(1)&gt; '
+            + `${mark('*')}${em('&lt;b&gt;')}${mark('*')} `
+            + `${code('`&lt;i&gt;`')} `
+            + `${mark('[')}&lt;u&gt;${mark('](')}<span class="hl-u">&lt;script&gt;</span>${mark(')')} `
+            + `${mark('**')}&quot;q&quot; &amp; &#39;r&#39;${mark('**')}`);
+        expect(overlayOf(typed).text).toBe(typed);
+        // The line types that return early escape too.
+        expect(highlight('# <script>alert(1)</script>')).toBe(`${mark('# ')}<span class="hl-h">&lt;script&gt;alert(1)&lt;/script&gt;</span>`);
+        expect(highlight('> <b>')).toBe(`${mark('&gt; ')}<span class="hl-q">&lt;b&gt;</span>`);
+        expect(highlight('- [X] <b>')).toBe(`${mark('- [X] ')}&lt;b&gt;`);
+    });
+
+    test('the overlay reads as the text typed, with every tag closed in order', () => {
+        const lines = [
+            '`a*b` and `c*d`', '[a*b](c*d)', '- [X] done', '* item *x*',
+            '**a `b** c`', '*a `b* c`', '_a `b_ c`', '~~a $b~~ c$', '***a***', '*a **b** c*',
+            '*x [a*b](c)', '[a](b*c) and *d*', '[[a](b)](c)', '**a ~~b** c~~', '_a *b_ c*',
+            '$5 and $6 *each*', 'a_b_c _d_ __e__', '`unclosed *a* [b](c)', '', '   ', '\t- [x] \t',
+            '<b>*a*</b> & `<i>`', '&amp; &lt; "*x*" \'_y_\'',
+        ];
+
+        const { html, text } = overlayOf(lines.join('\n'));
+
+        expect(text).toBe(lines.join('\n'));
+        expect(html.split('\n').map(nestingFault)).toEqual(lines.map(() => ''));
+    });
+
+    test('any mix of marks keeps the text and closes every tag in order', () => {
+        // NUL and a digit are in the mix to land next to the placeholders marks are held behind.
+        // The fake page keeps a typed NUL in the overlay's text; a browser drops it.
+        const PIECES =['*', '**', '_', '~~', '`', '`', '$', '[', ']', '(', ')', '](', ' ', ' ', 'a', 'b1', '<', '>', '&', '"', "'", '\\', '-', '#', '\t', '\0', '1'];
+        const STARTS = ['', '', '', '- ', '* ', '- [X] ', '- [ ] ', '2. ', '# ', '> ', '  - ', '---'];
+        // A fixed sequence, so a failure can be run again.
+        let seed = 137;
+        const pick = (from: string[]) => {
+            seed = (seed * 48271) % 2147483647;
+            return from[seed % from.length];
+        };
+        const lines = Array.from({ length: 1500 }, () =>
+            pick(STARTS) + Array.from({ length: 1 + Number(pick(['3', '8', '14', '24'])) }, () => pick(PIECES)).join(''));
+
+        const { html, text } = overlayOf(lines.join('\n'));
+
+        expect(text).toBe(lines.join('\n'));
+        const faults = html.split('\n').map((line, i) => nestingFault(line) && `${JSON.stringify(lines[i])}: ${nestingFault(line)}`);
+        expect(faults.filter(Boolean)).toEqual([]);
+    });
+});
+
 // The drawer's syntax tree (astLines in public/js/app.js): one line per node
 // shown, and the count in the pane heading is the number of those lines.
 describe('playground syntax tree (#138)', () => {
