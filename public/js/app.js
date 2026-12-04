@@ -213,14 +213,19 @@ $e^(i*pi) + 1 = 0$
     preview.srcdoc = `<!DOCTYPE html><html><head><style id="vars"></style><style>${PREVIEW_CSS}</style></head><body></body></html>`;
 
     // ── Under the hood ─────────────────────────────────────────────
-    function astText(node, depth = 0) {
-        const value = String(node.text || node.value || '').trim();
-        let out = `${'  '.repeat(depth)}<b>${escapeHtml(node.type)}</b>${value ? ' ' + escapeHtml(value.slice(0, 48)) : ''}\n`;
+    // One entry per node shown, so the pane has one line per node and the count
+    // is the number of entries. A value that spans lines (a code block) is
+    // shown on its node's line: each of its lines trimmed, blank ones dropped,
+    // and the rest joined with a space.
+    function astLines(node, depth = 0, lines = []) {
+        const value = String(node.text || node.value || '')
+            .split(/[\n\r\u2028\u2029]/).map(line => line.trim()).filter(Boolean).join(' ');
+        lines.push(`${'  '.repeat(depth)}<b>${escapeHtml(node.type)}</b>${value ? ' ' + escapeHtml(value.slice(0, 48)) : ''}\n`);
         for (const child of node.children || []) {
             if (child.type === 'SPACE' || child.type === 'NEWLINE') continue;
-            out += astText(child, depth + 1);
+            astLines(child, depth + 1, lines);
         }
-        return out;
+        return lines;
     }
 
     // Long streams are shown a page at a time so typing stays responsive.
@@ -290,9 +295,9 @@ $e^(i*pi) + 1 = 0$
             hoodShown.md = null;
             try {
                 renderTokens(md);
-                const tree = astText(parseFor(md));
-                $('ast-out').innerHTML = tree;
-                $('ast-count').textContent = tree.split('\n').length - 1;
+                const lines = astLines(parseFor(md));
+                $('ast-out').innerHTML = lines.join('');
+                $('ast-count').textContent = lines.length;
                 hoodShown.md = md;
             } catch (err) {
                 $('ast-out').textContent = `Could not parse: ${err}`;
