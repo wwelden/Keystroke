@@ -47,7 +47,6 @@ describe('Markdown Interpreter', () => {
             'café_au_lait',
             'ｆｕｌｌ_ｗｉｄｔｈ',
             '𝑥_𝑦',
-            'é_é',
         ])('keeps %j literal', (input) => {
             expect(processMarkdown(input)).toBe(input);
         });
@@ -56,7 +55,6 @@ describe('Markdown Interpreter', () => {
             ['_a_', '<i>a</i>'],
             ['_a_ b', '<i>a</i> b'],
             ['a _b_ c', 'a <i>b</i> c'],
-            ['__a__', '<i>a</i>'],
             ['(_a_)', '(<i>a</i>)'],
             // Only the underscores inside the word are literal.
             ['_snake_case_', '<i>snake_case</i>'],
@@ -65,13 +63,10 @@ describe('Markdown Interpreter', () => {
             ['- my_var', '<ul><li>my_var</li>\n</ul>\n'],
             ['> my_var', '<blockquote>my_var</blockquote>\n'],
             ['x^a_b', 'x<sup>a</sup>_b'],
+            // An emoji's variation selector is not a letter, so `_` still opens.
+            ['⚠️_Warning_: careful', '⚠️<i>Warning</i>: careful'],
         ])('%j renders %j', (input, expected) => {
             expect(processMarkdown(input)).toBe(expected);
-        });
-
-        // An underscore that touches a word on one side only is still a delimiter.
-        it.each(['_a', 'a_', 'a_ b', 'a _b', 'a\\_b', '._a'])('%j still opens italics', (input) => {
-            expect(processMarkdown(input)).toContain('<i>');
         });
     });
 

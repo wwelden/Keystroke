@@ -234,6 +234,16 @@ describe('Lexer', () => {
       expectToken(lexer.nextToken(), { type: TokenType.EOF, literal: '' });
     });
 
+    // An underscore with a letter or digit on one side only is still a delimiter.
+    it.each(['_a', 'a_', 'a_ b', 'a _b', '._a', 'a_.'])('%j keeps its underscores as ITALIC', (input) => {
+      const lexer = new Lexer(input);
+      const underscores: TokenType[] = [];
+      for (let t = lexer.nextToken(); t.type !== TokenType.EOF; t = lexer.nextToken()) {
+        if (t.literal.includes('_')) underscores.push(t.type);
+      }
+      expect(underscores).toEqual([TokenType.ITALIC]);
+    });
+
     // The intraword check must not rescan the rest of a delimiter run for
     // each of its tokens: that took seconds here, against a few milliseconds.
     it('lexes a long underscore run after a word in linear time', () => {

@@ -3,9 +3,9 @@ import { Token, TokenType } from "./Token.js";
 // 1-9 digits and a dot, then a space, tab, or end of line.
 const ORDERED_MARKER = /\d{1,9}\.(?=[ \t\r\n]|$)/y;
 
-// A string that starts with a letter, digit or combining mark: the characters
-// that make an underscore run between them intraword.
-const WORD_CHAR = /^[\p{L}\p{N}\p{M}]/u;
+// A string that starts with a letter or digit: the characters that make an
+// underscore run between them intraword.
+const WORD_CHAR = /^[\p{L}\p{N}]/u;
 
 export class Lexer {
     private input: string;
