@@ -219,6 +219,30 @@ describe('Lexer', () => {
       expectToken(lexer.nextToken(), { type: TokenType.TEXT, literal: 'before�after' });
       expectToken(lexer.nextToken(), { type: TokenType.EOF, literal: '' });
     });
+
+    // Regression for #107: an underscore run inside a word is one TEXT token.
+    it('lexes an intraword underscore run as TEXT and resumes right after it', () => {
+      const lexer = new Lexer('a___b _c_');
+
+      expectToken(lexer.nextToken(), { type: TokenType.TEXT, literal: 'a' });
+      expectToken(lexer.nextToken(), { type: TokenType.TEXT, literal: '___' });
+      expectToken(lexer.nextToken(), { type: TokenType.TEXT, literal: 'b' });
+      expectToken(lexer.nextToken(), { type: TokenType.SPACE, literal: ' ' });
+      expectToken(lexer.nextToken(), { type: TokenType.ITALIC, literal: '_' });
+      expectToken(lexer.nextToken(), { type: TokenType.TEXT, literal: 'c' });
+      expectToken(lexer.nextToken(), { type: TokenType.ITALIC, literal: '_' });
+      expectToken(lexer.nextToken(), { type: TokenType.EOF, literal: '' });
+    });
+
+    // An underscore with a letter or digit on one side only is still a delimiter.
+    it.each(['_a', 'a_', 'a_ b', 'a _b', '._a', 'a_.'])('%j keeps its underscores as ITALIC', (input) => {
+      const lexer = new Lexer(input);
+      const underscores: TokenType[] = [];
+      for (let t = lexer.nextToken(); t.type !== TokenType.EOF; t = lexer.nextToken()) {
+        if (t.literal.includes('_')) underscores.push(t.type);
+      }
+      expect(underscores).toEqual([TokenType.ITALIC]);
+    });
   });
 
   // Regression for #21: block markers only count at the start of a line.

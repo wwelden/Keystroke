@@ -1,6 +1,9 @@
 import { Token, TokenType } from "./Token.js";
 // 1-9 digits and a dot, then a space, tab, or end of line.
 const ORDERED_MARKER = /\d{1,9}\.(?=[ \t\r\n]|$)/y;
+// A string that starts with a letter or digit: the characters that make an
+// underscore run between them intraword.
+const WORD_CHAR = /^[\p{L}\p{N}]/u;
 export class Lexer {
     constructor(input) {
         // True until the first non-space/tab token of a line. Block markers
@@ -97,6 +100,29 @@ export class Lexer {
             this.readChar();
             run += ch;
         }
+        return run;
+    }
+    // A run of `_` with a letter or digit on both sides (`file_name`, `a__b`)
+    // is literal text, as in CommonMark's intraword rule. Returns the run,
+    // leaving its last `_` as the current char like readRun, or null when the
+    // run is a delimiter.
+    readIntrawordUnderscores() {
+        // Two code units each side, so an astral letter (a surrogate pair)
+        // stays whole. Array.from splits by code point; a `$`-anchored class
+        // would be shorter, but V8 doesn't match astral letters with one.
+        const before = Array.from(this.input.slice(Math.max(0, this.position - 2), this.position)).pop();
+        // Checked before scanning the run: the lexer re-enters mid-run when
+        // the run is a delimiter, and rescanning its rest would be quadratic.
+        if (before === undefined || !WORD_CHAR.test(before))
+            return null;
+        let end = this.position;
+        while (this.input[end] === '_')
+            end++;
+        if (!WORD_CHAR.test(this.input.slice(end, end + 2)))
+            return null;
+        const run = this.input.slice(this.position, end);
+        this.readPosition = end - 1;
+        this.readChar();
         return run;
     }
     // True when a block-marker char should be plain text. Off line start:
@@ -235,6 +261,11 @@ export class Lexer {
                 }
                 break;
             case '_':
+                const intraword = this.readIntrawordUnderscores();
+                if (intraword) {
+                    token = new Token(TokenType.TEXT, intraword);
+                    break;
+                }
                 if (this.peekChar() === '_') {
                     this.readChar();
                     token = new Token(TokenType.ITALIC, '__');
