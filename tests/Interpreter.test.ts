@@ -315,6 +315,37 @@ describe('Markdown Interpreter', () => {
         });
     });
 
+    // Regression for #127: the newline that ends a rule's line is not a line
+    // break, just as after a heading. Blank lines after it still are.
+    describe('Newline after a horizontal rule', () => {
+        it.each([
+            ['---\ntext', '<hr>\ntext'],
+            ['---\n\ntext', '<hr>\n<br>\ntext'],
+            ['---\n\n\ntext', '<hr>\n<br>\n<br>\ntext'],
+            ['---\n', '<hr>\n'],
+            ['a\n---\nb', 'a<br>\n<hr>\nb'],
+            ['---\n---\nb', '<hr>\n<hr>\nb'],
+            ['---\n# H\ntext', '<hr>\n<h1>H</h1>\ntext'],
+            // Trailing spaces and tabs are part of the rule's line ending,
+            // as they are after a heading.
+            ['--- \ntext', '<hr>\ntext'],
+            ['---\t\ntext', '<hr>\ntext'],
+            ['---  \t \n\ntext', '<hr>\n<br>\ntext'],
+        ])('%j renders no <br> for the rule\'s own newline', (input, expected) => {
+            expect(processMarkdown(input)).toBe(expected);
+        });
+
+        // Only the blank end of the rule's own line is dropped.
+        it.each([
+            ['---\ntext\nmore', '<hr>\ntext<br>\nmore'],
+            ['---tail\nmore', '<hr>\ntail<br>\nmore'],
+            ['--- tail\nmore', '<hr>\n tail<br>\nmore'],
+            ['--- ', '<hr>\n '],
+        ])('%j keeps everything else on and after the rule\'s line', (input, expected) => {
+            expect(processMarkdown(input)).toBe(expected);
+        });
+    });
+
     // Regression for #58: an unparenthesized script ends at the operand, so it
     // keeps a leading sign and leaves any following operator outside.
     describe('Unparenthesized script operands', () => {
