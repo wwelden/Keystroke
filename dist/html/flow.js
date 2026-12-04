@@ -1,0 +1,57 @@
+import { TokenType } from "./Token.js";
+// Elements LaTeX sets as blocks: after one, the next thing starts a paragraph
+const BLOCK_TYPES = new Set([
+    TokenType.H1,
+    TokenType.H2,
+    TokenType.H3,
+    TokenType.H4,
+    TokenType.H5,
+    TokenType.H6,
+    TokenType.UL,
+    TokenType.OL,
+    TokenType.PRE,
+    TokenType.BLOCKQUOTE,
+    TokenType.HR,
+]);
+/**
+ * Renders content that starts a paragraph: each node in order, followed by
+ * `separator`. A <br> with no line to end is dropped, because LaTeX stops with
+ * "There's no line here to end" at a \\ that starts a paragraph: at the start
+ * of the content, after a block element, or after a blank line. A <br> later
+ * on a line renders as usual.
+ */
+export function renderFlow(nodes, separator = "", render = node => node.renderLaTeX()) {
+    let result = "";
+    let lineOpen = false;
+    for (const node of nodes) {
+        const type = "type" in node ? node.type : undefined;
+        if (type === TokenType.BR && !lineOpen) {
+            continue;
+        }
+        const latex = render(node) + separator;
+        result += latex;
+        if (BLOCK_TYPES.has(type) || endsWithBlankLine(result)) {
+            lineOpen = false;
+        }
+        else if (/[^ \t\n]/.test(latex)) {
+            // Anything LaTeX typesets starts a line; spaces and newlines alone do not
+            lineOpen = true;
+        }
+    }
+    return result;
+}
+function endsWithBlankLine(latex) {
+    let newlines = 0;
+    for (let i = latex.length - 1; i >= 0; i--) {
+        if (latex[i] === "\n") {
+            newlines++;
+            if (newlines === 2) {
+                return true;
+            }
+        }
+        else if (latex[i] !== " " && latex[i] !== "\t") {
+            return false;
+        }
+    }
+    return false;
+}

@@ -1,4 +1,5 @@
 import { trimSpace } from "./strings.js";
+import { renderFlow } from "./flow.js";
 const STANDARD_PACKAGES = [
     "\\usepackage[utf8]{inputenc}\n",
     "\\usepackage{ulem}\n", // for strikethrough
@@ -18,12 +19,7 @@ export class Renderer {
         return this.render(node);
     }
     renderChildren(doc) {
-        let result = "";
-        for (const child of doc.children) {
-            result += this.render(child);
-            result += "\n";
-        }
-        return result;
+        return renderFlow(doc.children, "\n", child => this.render(child));
     }
     // Renders a complete HTML document to LaTeX
     renderDocument(doc) {

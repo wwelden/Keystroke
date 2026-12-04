@@ -1,5 +1,6 @@
 import { TokenType } from "./Token.js";
 import { trimSpace } from "./strings.js";
+import { renderFlow } from "./flow.js";
 // Base class for all HTML nodes
 export class HTMLNode {
     constructor(init = {}) {
@@ -56,6 +57,13 @@ export class HTMLNode {
         return this.children.map(child => child.renderLaTeX()).join("");
     }
 }
+// As renderChildrenLaTeX, for an element whose content starts a paragraph
+function renderFlowChildren(node) {
+    if (node.children.length === 0) {
+        return escapeLaTeX(node.content);
+    }
+    return renderFlow(node.children);
+}
 // Root HTML document
 export class DocumentNode extends HTMLNode {
     constructor(children = []) {
@@ -71,10 +79,7 @@ export class DocumentNode extends HTMLNode {
         result += "\\usepackage{booktabs}\n"; // for tables
         result += "\\usepackage{array}\n"; // for tables
         result += "\\begin{document}\n\n";
-        for (const child of this.children) {
-            result += child.renderLaTeX();
-            result += "\n";
-        }
+        result += renderFlow(this.children, "\n");
         result += "\\end{document}";
         return result;
     }
@@ -122,7 +127,7 @@ export class ParagraphNode extends HTMLNode {
         super({ type: TokenType.P, tagName: "p", content, attributes });
     }
     renderLaTeX() {
-        const content = this.renderChildrenLaTeX();
+        const content = renderFlowChildren(this);
         if (trimSpace(content) === "") {
             return "";
         }
@@ -229,7 +234,7 @@ export class ListItemNode extends HTMLNode {
         super({ type: TokenType.LI, tagName: "li", content, attributes });
     }
     renderLaTeX() {
-        return "\\item " + this.renderChildrenLaTeX() + "\n";
+        return "\\item " + renderFlowChildren(this) + "\n";
     }
 }
 // A tags
@@ -315,7 +320,7 @@ export class BlockquoteNode extends HTMLNode {
         super({ type: TokenType.BLOCKQUOTE, tagName: "blockquote", content, attributes });
     }
     renderLaTeX() {
-        return "\\begin{quote}\n" + this.renderChildrenLaTeX() + "\n\\end{quote}\n";
+        return "\\begin{quote}\n" + renderFlowChildren(this) + "\n\\end{quote}\n";
     }
 }
 // TABLE tags
@@ -384,12 +389,28 @@ export class TableCellNode extends HTMLNode {
         this.isHeader = isHeader;
     }
     renderLaTeX() {
-        const content = this.renderChildrenLaTeX();
+        const content = this.children.some(child => child instanceof BreakNode)
+            ? renderStackedLines(this.children)
+            : this.renderChildrenLaTeX();
         if (this.isHeader) {
             return "\\textbf{" + content + "}";
         }
         return content;
     }
+}
+// A \\ in a table cell would end the row, so a cell with line breaks stacks its
+// lines in a one-column tabular of its own
+function renderStackedLines(children) {
+    const lines = [""];
+    for (const child of children) {
+        if (child instanceof BreakNode) {
+            lines.push("");
+        }
+        else {
+            lines[lines.length - 1] += child.renderLaTeX();
+        }
+    }
+    return "\\begin{tabular}[t]{@{}l@{}}" + lines.join("\\\\") + "\\end{tabular}";
 }
 // BR tags
 export class BreakNode extends HTMLNode {
