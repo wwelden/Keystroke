@@ -296,6 +296,19 @@ describe('htmlToLatexBodyOnly with malformed HTML', () => {
     expect(latex).toBe(expected);
   });
 
+  // A <tr> that ends an empty row, or that nothing follows, leaves a row without
+  // cells; like a browser, the tabular shows nothing for it
+  it.each([
+    '<table><tr><tr><td>A<td>B<tr><td>C<td>D</table>',
+    '<table><tr><td>A<td>B<tr><td>C<td>D<tr></table>',
+    '<table><tr></tr><tr><td>A</td><td>B</td></tr><tr>loose</tr><tr><td>C</td><td>D</td></tr></table>',
+  ])('leaves a row without cells out of the tabular: %j', input => {
+    expect(htmlToLatexBodyOnly(input)).toBe(
+      (input.includes('loose') ? 'loose\n' : '') +
+        '\\begin{tabular}{ll}\n\\toprule\nA & B \\\\\n\\midrule\nC & D \\\\\n\\bottomrule\n\\end{tabular}',
+    );
+  });
+
   it('puts content outside <li> into a list item', () => {
     expect(htmlToLatexBodyOnly('<ul>stray<li>a</li></ul>')).toBe(
       '\\begin{itemize}\n\\item stray\n\\item a\n\\end{itemize}',

@@ -331,16 +331,17 @@ export class TableNode extends HTMLNode {
         if (result !== "") {
             result += "\n";
         }
-        // One column per cell of the widest row
-        const colCount = this.rows.reduce((max, row) => Math.max(max, row.cells.length), 0);
-        // A tabular needs a column: with no cells (no rows, or only empty ones)
-        // there is nothing to put in one
-        if (colCount === 0) {
+        // A row without cells shows nothing, as in a browser. With no cells at
+        // all there is no tabular either: LaTeX rejects an empty column spec.
+        const rows = this.rows.filter(row => row.cells.length > 0);
+        if (rows.length === 0) {
             return result;
         }
+        // One column per cell of the widest row
+        const colCount = rows.reduce((max, row) => Math.max(max, row.cells.length), 0);
         result += "\\begin{tabular}{" + "l".repeat(colCount) + "}\n";
         result += "\\toprule\n";
-        this.rows.forEach((row, i) => {
+        rows.forEach((row, i) => {
             result += row.renderLaTeX();
             if (i === 0) {
                 result += "\\midrule\n";
