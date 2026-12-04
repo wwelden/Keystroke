@@ -35,6 +35,7 @@ export declare class Parser {
     private extractLanguageFromClass;
     private isClosingTag;
     private atClosingTag;
+    private inOpenTablePart;
     private inOpenListItem;
     private openElement;
     private closeElement;

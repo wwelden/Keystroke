@@ -387,6 +387,71 @@ describe('htmlToLatexBodyOnly with malformed HTML', () => {
     );
   });
 
+  // Regression tests for #116: </td>, </th> and </tr> are optional in HTML, but
+  // the next <td>/<tr> used to be dropped, leaving the whole table in one cell.
+  it.each([
+    ['<table><tr><td>A<td>B<tr><td>C<td>D</table>', 'A & B \\\\\n\\midrule\nC & D \\\\'],
+    ['<table><tr><td>A</td><td>B</td><tr><td>C</td><td>D</td></table>', 'A & B \\\\\n\\midrule\nC & D \\\\'],
+    [
+      '<table><thead><tr><th>H<th>I<tbody><tr><td>1<td>2</table>',
+      '\\textbf{H} & \\textbf{I} \\\\\n\\midrule\n1 & 2 \\\\',
+    ],
+    ['<table>\n<tr>\n<td>A\n<td>B\n<tr>\n<td>C\n<td>D\n</table>', 'A  & B  \\\\\n\\midrule\nC  & D  \\\\'],
+    // The open <b> and list end with their cell, so each row still has two cells
+    [
+      '<table><tr><td><b>A<td><ul><li>B<tr><td>C<td>D</table>',
+      '\\textbf{A} & \\begin{itemize}\n\\item B\n\\end{itemize}\n \\\\\n\\midrule\nC & D \\\\',
+    ],
+  ])('ends a cell or row at the next <td>, <th> or <tr> when its end tag is omitted: %j', (input, rows) => {
+    expect(htmlToLatexBodyOnly(input)).toBe(
+      '\\begin{tabular}{ll}\n\\toprule\n' + rows + '\n\\bottomrule\n\\end{tabular}',
+    );
+  });
+
+  it("does not end the outer cell at a nested table's <td>", () => {
+    const inner = '\\begin{tabular}{ll}\n\\toprule\nx & y \\\\\n\\midrule\n\\bottomrule\n\\end{tabular}\n';
+    expect(htmlToLatexBodyOnly('<table><tr><td>A<table><tr><td>x<td>y</table>z<td>B</table>')).toBe(
+      '\\begin{tabular}{ll}\n\\toprule\nA' + inner + 'z & B \\\\\n\\midrule\n\\bottomrule\n\\end{tabular}',
+    );
+  });
+
+  it('does not end a cell at a <td> or <tr> that is directly inside a nested table', () => {
+    // Neither tag has a cell or row of the inner table to end, so the outer cell
+    // stays open. The inner table has no cells: only its stray text is left.
+    expect(htmlToLatexBodyOnly('<table><tr><td>A<table><td>x<tr></table>z<td>B</table>')).toBe(
+      '\\begin{tabular}{ll}\n\\toprule\nAx\nz & B \\\\\n\\midrule\n\\bottomrule\n\\end{tabular}',
+    );
+  });
+
+  it('skips a <td> or <tr> outside a table as before', () => {
+    expect(htmlToLatexBodyOnly('<p>a<td>b<tr>c</p>')).toBe('abc');
+    expect(htmlToLatexBodyOnly('<ul><li>a<td>b<tr>c<li>d</ul>')).toBe(
+      '\\begin{itemize}\n\\item abc\n\\item d\n\\end{itemize}',
+    );
+  });
+
+  it.each([
+    ['<table><tr></tr></table>', ''],
+    ['<table><tr><tr></table>', ''],
+    ['<table><caption>Report</caption><tr>loose</tr></table>', 'Report\nloose'],
+  ])('emits no tabular for a table without cells: %j', (input, expected) => {
+    const latex = htmlToLatexBodyOnly(input);
+    expect(latex).not.toContain('\\begin{tabular}');
+    expect(latex).toBe(expected);
+  });
+
+  // A <tr> that ends an empty row, or that nothing follows, leaves a row without
+  // cells; like a browser, the tabular shows nothing for it
+  it.each([
+    ['<table><tr><tr><td>A<td>B<tr><td>C<td>D</table>', ''],
+    ['<table><tr><td>A<td>B<tr><td>C<td>D<tr></table>', ''],
+    ['<table><tr></tr><tr><td>A</td><td>B</td></tr><tr>loose</tr><tr><td>C</td><td>D</td></tr></table>', 'loose\n'],
+  ])('leaves a row without cells out of the tabular: %j', (input, stray) => {
+    expect(htmlToLatexBodyOnly(input)).toBe(
+      stray + '\\begin{tabular}{ll}\n\\toprule\nA & B \\\\\n\\midrule\nC & D \\\\\n\\bottomrule\n\\end{tabular}',
+    );
+  });
+
   it('puts content outside <li> into a list item', () => {
     expect(htmlToLatexBodyOnly('<ul>stray<li>a</li></ul>')).toBe(
       '\\begin{itemize}\n\\item stray\n\\item a\n\\end{itemize}',
