@@ -107,6 +107,18 @@ const WINDOWS_1252_C1 =
 
 const NUMERIC_REFERENCE = /^&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));$/;
 
+// <script> and <style> hold code and <title> names the page: none of it is
+// document text, and a '<' inside is not a tag. The opening tag must carry
+// the whole name (<style-guide> is another element).
+const RAW_TEXT_OPENING_TAG = /^<(script|style|title)[\t\n\f\r />]/i;
+
+// Where each element's content ends: its closing tag, in any letter case
+const RAW_TEXT_END: { [tag: string]: RegExp } = {
+    script: /<\/script[\t\n\f\r />]/gi,
+    style: /<\/style[\t\n\f\r />]/gi,
+    title: /<\/title[\t\n\f\r />]/gi,
+};
+
 // Decodes one character reference candidate ('&' through ';'): a name from the
 // table, or a numeric reference (&#N; decimal, &#xN; hex). Code points that
 // cannot be a character (0, surrogates, above U+10FFFF) become U+FFFD.
@@ -180,6 +192,7 @@ export class Lexer {
 
     // Returns the next token: a tag, a text run (whitespace and all, entities
     // decoded), or EOF. Tags without a LaTeX mapping lex as TAG_OPEN / TAG_CLOSE.
+    // The content of <script>, <style> and <title> produces no token.
     public nextToken(): Token {
         if (this.ch === EOF_CHAR) {
             return newToken(TokenType.EOF, '');
@@ -193,11 +206,28 @@ export class Lexer {
         if (this.peekChar() === '/') {
             this.readChar();
             tok = this.readClosingTag();
+            this.readChar(); // skip '>'
         } else {
             tok = this.readOpeningTag();
+            this.readChar(); // skip '>'
+            this.skipRawText(tok.literal);
         }
-        this.readChar(); // skip '>'
         return tok;
+    }
+
+    // After a <script>, <style> or <title> opening tag, skips the element's
+    // content: everything up to its closing tag, or the rest of the input when
+    // there is none. A self-closing tag (XHTML) has no content.
+    private skipRawText(openingTag: string): void {
+        const match = RAW_TEXT_OPENING_TAG.exec(openingTag);
+        if (match === null || openingTag.endsWith('/>')) {
+            return;
+        }
+        const end = RAW_TEXT_END[match[1].toLowerCase()];
+        end.lastIndex = this.position;
+        const found = end.exec(this.input);
+        this.readPosition = found === null ? this.input.length : found.index;
+        this.readChar();
     }
 
     // A '<' only starts a tag when followed by a letter, '/' or '!' (comments,

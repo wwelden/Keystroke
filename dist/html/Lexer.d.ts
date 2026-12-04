@@ -12,6 +12,7 @@ export declare class Lexer {
     private readChar;
     private peekChar;
     nextToken(): Token;
+    private skipRawText;
     private atTagStart;
     private readOpeningTag;
     private readClosingTag;
