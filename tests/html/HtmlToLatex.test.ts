@@ -68,6 +68,76 @@ describe('htmlToLatex', () => {
     expect(result).toContain('\\item');
   });
 
+  // Regression tests for #129: <ol start> and <li value> were dropped, so every
+  // ordered list was numbered from 1.
+  it('numbers an ordered list from its start and an item from its value', () => {
+    expect(htmlToLatexBodyOnly('<ol start="5"><li>a</li><li value="8">b</li></ol>')).toBe(
+      '\\begin{enumerate}\n\\setcounter{enumi}{4}\n\\item a\n\\setcounter{enumi}{7}\n\\item b\n\\end{enumerate}',
+    );
+    // An item's value wins over the list's start, and the items after it follow on
+    expect(htmlToLatexBodyOnly('<ol start="5"><li value="2">a</li><li>b</li></ol>')).toBe(
+      '\\begin{enumerate}\n\\setcounter{enumi}{1}\n\\item a\n\\item b\n\\end{enumerate}',
+    );
+    expect(htmlToLatexBodyOnly("<OL START='0'><li>a<li VALUE=-2>b</OL>")).toBe(
+      '\\begin{enumerate}\n\\setcounter{enumi}{-1}\n\\item a\n\\setcounter{enumi}{-3}\n\\item b\n\\end{enumerate}',
+    );
+  });
+
+  it('leaves an ordered list that counts from 1 as it was', () => {
+    const plain = '\\begin{enumerate}\n\\item a\n\\item b\n\\end{enumerate}';
+    expect(htmlToLatexBodyOnly('<ol><li>a</li><li>b</li></ol>')).toBe(plain);
+    expect(htmlToLatexBodyOnly('<ol start="1"><li>a</li><li value="2">b</li></ol>')).toBe(plain);
+  });
+
+  it('sets the counter of a nested ordered list at its own level', () => {
+    expect(htmlToLatexBodyOnly('<ol><li>a<ol start="3"><li>b</li></ol></li><li value="7">c</li></ol>')).toBe(
+      '\\begin{enumerate}\n\\item a\\begin{enumerate}\n\\setcounter{enumii}{2}\n\\item b\n\\end{enumerate}\n\n'
+        + '\\setcounter{enumi}{6}\n\\item c\n\\end{enumerate}',
+    );
+    const levels = '<ol start="2"><li><ol start="2"><li><ol start="2"><li><ol start="2"><li>d</li></ol></li></ol></li></ol></li></ol>';
+    const counters = htmlToLatexBodyOnly(levels).match(/\\setcounter\{\w+\}\{1\}/g);
+    expect(counters).toEqual(
+      ['enumi', 'enumii', 'enumiii', 'enumiv'].map(counter => '\\setcounter{' + counter + '}{1}'),
+    );
+    // LaTeX has no fifth level to set
+    expect(htmlToLatexBodyOnly('<ol><li>' + levels + '</li></ol>')).not.toContain('{enumv}');
+    // An unordered list is not an enumerate level
+    expect(htmlToLatexBodyOnly('<ul><li><ol start="3"><li>b</li></ol></li></ul>')).toContain('\\setcounter{enumi}{2}');
+    expect(htmlToLatexBodyOnly('<ol><li><ul><li><ol start="3"><li>b</li></ol></li></ul></li></ol>'))
+      .toContain('\\setcounter{enumii}{2}');
+  });
+
+  it('ignores start and value in an unordered list', () => {
+    expect(htmlToLatexBodyOnly('<ul start="5"><li>a</li><li value="8">b</li></ul>')).toBe(
+      '\\begin{itemize}\n\\item a\n\\item b\n\\end{itemize}',
+    );
+  });
+
+  it('ignores a start or value that is not an integer', () => {
+    const plain = '\\begin{enumerate}\n\\item a\n\\item b\n\\end{enumerate}';
+    for (const invalid of ['', 'abc', '5abc', '3.5', '1e2', '0x10', '--5', '+', '5}\\input{x', 'Infinity']) {
+      expect(htmlToLatexBodyOnly(`<ol start="${invalid}"><li>a</li><li>b</li></ol>`)).toBe(plain);
+      expect(htmlToLatexBodyOnly(`<ol><li>a</li><li value="${invalid}">b</li></ol>`)).toBe(plain);
+    }
+    // An invalid value falls back to the list's own numbering, not to 1
+    expect(htmlToLatexBodyOnly('<ol start="5"><li value="x">a</li><li>b</li></ol>')).toBe(
+      '\\begin{enumerate}\n\\setcounter{enumi}{4}\n\\item a\n\\item b\n\\end{enumerate}',
+    );
+  });
+
+  it('keeps the default numbering when the level cannot print a number', () => {
+    const nested = (list: string) => htmlToLatexBodyOnly('<ol><li>a' + list + '</li></ol>');
+    // The second level is lettered: LaTeX stops with "Counter too large" past (z)
+    expect(nested('<ol start="26"><li>z</li></ol>')).toContain('\\setcounter{enumii}{25}');
+    expect(nested('<ol start="27"><li>b</li></ol>')).not.toContain('\\setcounter');
+    expect(nested('<ol start="25"><li>y</li><li>z</li><li>b</li></ol>')).not.toContain('\\setcounter');
+    expect(nested('<ol><li>b</li><li value="0">c</li></ol>')).not.toContain('\\setcounter');
+    // The first level is a number, up to what a TeX counter holds
+    expect(htmlToLatexBodyOnly('<ol start="2147483647"><li>a</li></ol>')).toContain('\\setcounter{enumi}{2147483646}');
+    expect(htmlToLatexBodyOnly('<ol start="2147483647"><li>a</li><li>b</li></ol>')).not.toContain('\\setcounter');
+    expect(htmlToLatexBodyOnly('<ol start="99999999999999999999"><li>a</li></ol>')).not.toContain('\\setcounter');
+  });
+
   it('converts a complex document', () => {
     const result = htmlToLatex(`
 		<h1>Title</h1>

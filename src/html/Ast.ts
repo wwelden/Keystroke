@@ -283,6 +283,56 @@ export class FormattingNode extends HTMLNode {
     }
 }
 
+const TEX_MAX_COUNTER = 2147483647;
+
+// The counter of each enumerate level LaTeX has, and the item numbers its
+// default label in the article class can print. Outside them LaTeX stops with
+// "Counter too large" (letters) or "Number too big".
+const ENUMERATE_LEVELS = [
+    { counter: "enumi", min: 1 - TEX_MAX_COUNTER, max: TEX_MAX_COUNTER }, // 1.
+    { counter: "enumii", min: 1, max: 26 },    // (a)
+    { counter: "enumiii", min: 1, max: 3999 }, // i.
+    { counter: "enumiv", min: 1, max: 26 },    // A.
+];
+
+// How many enumerate environments the list being rendered is inside of
+let enumerateDepth = 0;
+
+// An integer attribute value such as "5", " -2" or "+3"; anything else is not one
+function parseInteger(value: string | undefined): number | undefined {
+    return value !== undefined && /^[ \t\n\f\r]*[+-]?[0-9]+[ \t\n\f\r]*$/.test(value) ? Number(value) : undefined;
+}
+
+// What to put before each child of an <ol> so LaTeX numbers its items as HTML
+// does: an item shows its own `value`, else one more than the item before it,
+// and the first item shows the list's `start`. An item LaTeX would number the
+// same gets nothing. Neither does any item when one of the numbers is outside
+// what the level can print, so the list is then numbered from 1.
+function enumerateCounters(list: ListNode): string[] {
+    const level = ENUMERATE_LEVELS[enumerateDepth];
+    if (level === undefined) {
+        return [];
+    }
+
+    let start = parseInteger(list.attributes.start);
+    let next = 1; // the number LaTeX gives the next item
+    const counters: string[] = [];
+    for (const child of list.children) {
+        if (!(child instanceof ListItemNode)) {
+            counters.push("");
+            continue;
+        }
+        const number = parseInteger(child.attributes.value) ?? start ?? next;
+        if (number < level.min || number > level.max) {
+            return [];
+        }
+        counters.push(number === next ? "" : "\\setcounter{" + level.counter + "}{" + (number - 1) + "}\n");
+        start = undefined;
+        next = number + 1;
+    }
+    return counters;
+}
+
 // UL and OL tags
 export class ListNode extends HTMLNode {
     public ordered: boolean;
@@ -298,12 +348,21 @@ export class ListNode extends HTMLNode {
     }
 
     renderLaTeX(): string {
-        const env = this.ordered ? "enumerate" : "itemize";
-        let result = "\\begin{" + env + "}\n";
-        for (const child of this.children) {
-            result += child.renderLaTeX();
+        if (!this.ordered) {
+            return "\\begin{itemize}\n" + this.children.map(child => child.renderLaTeX()).join("") + "\\end{itemize}\n";
         }
-        result += "\\end{" + env + "}\n";
+
+        const counters = enumerateCounters(this);
+        let result = "\\begin{enumerate}\n";
+        enumerateDepth++;
+        try {
+            this.children.forEach((child, i) => {
+                result += (counters[i] ?? "") + child.renderLaTeX();
+            });
+        } finally {
+            enumerateDepth--;
+        }
+        result += "\\end{enumerate}\n";
         return result;
     }
 }

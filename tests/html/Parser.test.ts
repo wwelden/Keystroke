@@ -108,6 +108,15 @@ describe('html Parser', () => {
     expect(list).toBeDefined();
     expect(list!.ordered).toBe(true);
     expect(list!.type).toBe(TokenType.OL);
+    expect(list!.attributes).toEqual({});
+    expect(list!.items[0].attributes).toEqual({});
+  });
+
+  it('keeps the start of an ordered list and the value of a list item', () => {
+    const { doc } = parse('<ol class="x" start="5"><li>Item 1</li><li id="b" value="8">Item 2</li></ol>');
+    const list = find(doc.children, ListNode);
+    expect(list!.attributes).toEqual({ start: '5' });
+    expect(list!.items.map(item => item.attributes)).toEqual([{}, { value: '8' }]);
   });
 
   it('parses a list item', () => {

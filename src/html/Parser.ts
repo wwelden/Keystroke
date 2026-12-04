@@ -1,5 +1,5 @@
 import { Lexer, decodeHTMLEntities } from "./Lexer.js";
-import { Token, TokenType, newToken } from "./Token.js";
+import { Attributes, Token, TokenType, newToken } from "./Token.js";
 import {
     Node,
     DocumentNode,
@@ -159,7 +159,7 @@ export class Parser {
     }
 
     private parseList(ordered: boolean): Node {
-        const list = new ListNode(ordered, {});
+        const list = new ListNode(ordered, ordered ? this.extractAttributes("start") : {});
         const type = this.openElement();
 
         while (!this.curTokenIs(TokenType.EOF) && !this.atClosingTag()) {
@@ -190,7 +190,7 @@ export class Parser {
     }
 
     private parseListItem(): ListItemNode {
-        const listItem = new ListItemNode("", {});
+        const listItem = new ListItemNode("", this.extractAttributes("value"));
         listItem.children = this.parseEnclosedContent();
         return listItem;
     }
@@ -340,6 +340,18 @@ export class Parser {
             case TokenType.H6: return 6;
             default: return 1;
         }
+    }
+
+    // Those of the named attributes the current tag gives a value
+    private extractAttributes(...names: string[]): Attributes {
+        const attributes: Attributes = {};
+        for (const name of names) {
+            const value = this.extractAttribute(name);
+            if (value !== "") {
+                attributes[name] = value;
+            }
+        }
+        return attributes;
     }
 
     private extractAttribute(attrName: string): string {

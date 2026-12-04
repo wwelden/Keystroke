@@ -120,7 +120,7 @@ export class Parser {
         return formatting;
     }
     parseList(ordered) {
-        const list = new ListNode(ordered, {});
+        const list = new ListNode(ordered, ordered ? this.extractAttributes("start") : {});
         const type = this.openElement();
         while (!this.curTokenIs(TokenType.EOF) && !this.atClosingTag()) {
             if (this.curTokenIs(TokenType.LI)) {
@@ -150,7 +150,7 @@ export class Parser {
         return list;
     }
     parseListItem() {
-        const listItem = new ListItemNode("", {});
+        const listItem = new ListItemNode("", this.extractAttributes("value"));
         listItem.children = this.parseEnclosedContent();
         return listItem;
     }
@@ -285,6 +285,17 @@ export class Parser {
             case TokenType.H6: return 6;
             default: return 1;
         }
+    }
+    // Those of the named attributes the current tag gives a value
+    extractAttributes(...names) {
+        const attributes = {};
+        for (const name of names) {
+            const value = this.extractAttribute(name);
+            if (value !== "") {
+                attributes[name] = value;
+            }
+        }
+        return attributes;
     }
     extractAttribute(attrName) {
         // Scan the raw tag literal attribute by attribute, supporting
