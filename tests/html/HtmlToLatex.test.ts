@@ -467,3 +467,43 @@ describe('htmlToLatexBodyOnly skips script, style and title content', () => {
     expect(htmlToLatexBodyOnly('<p>a &lt;style&gt; b &lt;/style&gt; c</p>')).toBe('a <style> b </style> c');
   });
 });
+
+// #130: a tag name runs to whitespace, '/' or '>', so <a-widget> is not <a>
+describe('htmlToLatexBodyOnly with elements whose names start with a known tag', () => {
+  it('keeps only the text of hyphenated custom elements', () => {
+    expect(htmlToLatexBodyOnly('<a-widget>Beta</a-widget>')).toBe('Beta');
+    expect(htmlToLatexBodyOnly('<b-btn>Click</b-btn>')).toBe('Click');
+    expect(htmlToLatexBodyOnly('<p-x>Text</p-x>')).toBe('Text');
+  });
+
+  it.each(['p-x', 'h1-big', 'br-x', 'hr-x', 'sup-x', 'code-view', 'i:con', 'u.x'])(
+    'does not convert <%s> as the known tag',
+    name => {
+      expect(htmlToLatexBodyOnly(`<p>one <${name}>two</${name}> three</p>`)).toBe('one two three');
+    },
+  );
+
+  it('ignores the attributes of a custom element, and a self-closing one', () => {
+    expect(htmlToLatexBodyOnly('<a-widget href="https://example.com">Beta</a-widget>')).toBe('Beta');
+    expect(htmlToLatexBodyOnly('<b-icon name="x"/>Click')).toBe('Click');
+    expect(htmlToLatexBodyOnly('<b-btn title="a > b">Click</b-btn>')).toBe('Click');
+  });
+
+  it('keeps formatting inside a custom element', () => {
+    expect(htmlToLatexBodyOnly('<p><b-btn><b>Click</b> me</b-btn></p>')).toBe('\\textbf{Click} me');
+  });
+
+  it('keeps the rest of the document when an attribute is glued to the tag name', () => {
+    expect(htmlToLatexBodyOnly('<p\u00A0class="a b">one</p><p>two</p>')).toBe('one\n\ntwo');
+    expect(htmlToLatexBodyOnly('<p>x <a\u00A0href="https://example.com">L</a> y</p>')).toBe('x L y');
+  });
+
+  it('leaves <br/>, comments and known tags alone', () => {
+    expect(htmlToLatexBodyOnly('x<br/>y')).toBe(htmlToLatexBodyOnly('x<br>y'));
+    expect(htmlToLatexBodyOnly('x<br />y')).toBe(htmlToLatexBodyOnly('x<br>y'));
+    expect(htmlToLatexBodyOnly('<!-- <a-widget> -->t')).toBe('t');
+    expect(htmlToLatexBodyOnly('<a href="https://example.com">L</a>')).toBe('\\href{https://example.com}{L}');
+    expect(htmlToLatexBodyOnly('<a\nhref="https://example.com">L</a\n>')).toBe('\\href{https://example.com}{L}');
+    expect(htmlToLatexBodyOnly('<B class="x">Click</B >')).toBe('\\textbf{Click}');
+  });
+});
