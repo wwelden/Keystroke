@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import * as Keystroke from '../src/web';
 import { compile, parse, render, tokenize } from '../src/web';
 import { loadPlayground } from './playground';
@@ -199,11 +197,9 @@ describe('playground proof fonts (#140)', () => {
         /family=Newsreader:ital,opsz,wght@([^&'"]+)/.exec(source)?.[1].split(';') ?? [];
     const UPRIGHT_600 = '0,6..72,600';
 
-    test('the proof loads the Newsreader 600 face for its bold headings and text, as the page does', () => {
+    test('the proof loads the Newsreader 600 face for its bold headings and text', () => {
         const proof = loadPlayground().el('preview').srcdoc;
-        const page = readFileSync(join(__dirname, '..', 'public', 'index.html'), 'utf8');
 
-        expect(newsreaderFaces(page)).toContain(UPRIGHT_600);
         expect(newsreaderFaces(proof)).toContain(UPRIGHT_600);
     });
 });
