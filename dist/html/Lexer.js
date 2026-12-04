@@ -145,6 +145,7 @@ export function isAlphaNumeric(ch) {
 }
 export class Lexer {
     constructor(input) {
+        this.unclosedRawText = new Set(); // raw-text tags with no closing tag in the rest of the input
         this.input = input;
         this.position = 0;
         this.readPosition = 0;
@@ -191,17 +192,28 @@ export class Lexer {
         return tok;
     }
     // After a <script>, <style> or <title> opening tag, skips the element's
-    // content: everything up to its closing tag, or the rest of the input when
-    // there is none. A self-closing tag (XHTML) has no content.
+    // content: everything up to its closing tag. A self-closing tag (XHTML)
+    // has no content. With no closing tag there is no telling where the
+    // content ends, so nothing is skipped and the rest lexes as usual.
     skipRawText(openingTag) {
         const match = RAW_TEXT_OPENING_TAG.exec(openingTag);
         if (match === null || openingTag.endsWith('/>')) {
             return;
         }
-        const end = RAW_TEXT_END[match[1].toLowerCase()];
+        const tag = match[1].toLowerCase();
+        if (this.unclosedRawText.has(tag)) {
+            return;
+        }
+        const end = RAW_TEXT_END[tag];
         end.lastIndex = this.position;
         const found = end.exec(this.input);
-        this.readPosition = found === null ? this.input.length : found.index;
+        if (found === null) {
+            // No closing tag from here on: don't search again, so that many
+            // unclosed tags still lex in linear time
+            this.unclosedRawText.add(tag);
+            return;
+        }
+        this.readPosition = found.index;
         this.readChar();
     }
     // A '<' only starts a tag when followed by a letter, '/' or '!' (comments,

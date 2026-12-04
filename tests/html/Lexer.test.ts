@@ -109,11 +109,32 @@ describe('html Lexer', () => {
       expect(l.nextToken().type).toBe(TokenType.EOF);
     });
 
-    it('ends at EOF after a <script> that is never closed, even at the end of the input', () => {
-      for (const input of ['<script>a<p>b', '<script>', '<script', '<script src="a']) {
-        const l = new Lexer(input);
-        expect(l.nextToken().type).toBe(TokenType.TAG_OPEN);
-        expect(l.nextToken().type).toBe(TokenType.EOF);
+    it('lexes the rest as usual after a <script> that is never closed', () => {
+      const l = new Lexer('<script>a<p>b');
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_OPEN, literal: '<script>' });
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TEXT, literal: 'a' });
+      expect(l.nextToken().type).toBe(TokenType.P);
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TEXT, literal: 'b' });
+      expect(l.nextToken().type).toBe(TokenType.EOF);
+
+      for (const input of ['<script>', '<script', '<script src="a']) {
+        const unterminated = new Lexer(input);
+        expect(unterminated.nextToken().type).toBe(TokenType.TAG_OPEN);
+        expect(unterminated.nextToken().type).toBe(TokenType.EOF);
+      }
+    });
+
+    it('searches for a missing closing tag once, however many tags are unclosed', () => {
+      const l = new Lexer('<style>'.repeat(3) + 'x</script>');
+      const exec = jest.spyOn(RegExp.prototype, 'exec');
+      try {
+        while (l.nextToken().type !== TokenType.EOF) {
+          // drain
+        }
+        const searches = exec.mock.contexts.filter(re => (re as RegExp).source.startsWith('<\\/style'));
+        expect(searches).toHaveLength(1);
+      } finally {
+        exec.mockRestore();
       }
     });
   });

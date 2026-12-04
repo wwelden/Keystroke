@@ -164,6 +164,7 @@ export class Lexer {
     private position: number;      // current position in input (points to current char)
     private readPosition: number;  // current reading position in input (after current char)
     private ch: string;            // current char under examination ('\0' at EOF)
+    private unclosedRawText = new Set<string>(); // raw-text tags with no closing tag in the rest of the input
 
     constructor(input: string) {
         this.input = input;
@@ -216,17 +217,28 @@ export class Lexer {
     }
 
     // After a <script>, <style> or <title> opening tag, skips the element's
-    // content: everything up to its closing tag, or the rest of the input when
-    // there is none. A self-closing tag (XHTML) has no content.
+    // content: everything up to its closing tag. A self-closing tag (XHTML)
+    // has no content. With no closing tag there is no telling where the
+    // content ends, so nothing is skipped and the rest lexes as usual.
     private skipRawText(openingTag: string): void {
         const match = RAW_TEXT_OPENING_TAG.exec(openingTag);
         if (match === null || openingTag.endsWith('/>')) {
             return;
         }
-        const end = RAW_TEXT_END[match[1].toLowerCase()];
+        const tag = match[1].toLowerCase();
+        if (this.unclosedRawText.has(tag)) {
+            return;
+        }
+        const end = RAW_TEXT_END[tag];
         end.lastIndex = this.position;
         const found = end.exec(this.input);
-        this.readPosition = found === null ? this.input.length : found.index;
+        if (found === null) {
+            // No closing tag from here on: don't search again, so that many
+            // unclosed tags still lex in linear time
+            this.unclosedRawText.add(tag);
+            return;
+        }
+        this.readPosition = found.index;
         this.readChar();
     }
 

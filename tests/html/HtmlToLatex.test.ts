@@ -288,8 +288,12 @@ describe('htmlToLatexBodyOnly skips script, style and title content', () => {
     expect(htmlToLatexBodyOnly('<script>a</scripts>b</script><p>hi</p>')).toBe('hi');
   });
 
-  it('skips to the end of the input when the closing tag is missing', () => {
-    expect(htmlToLatexBodyOnly('<p>hi</p><script>alert(1)')).toBe('hi');
+  it('keeps the rest of the document when the closing tag is missing', () => {
+    expect(htmlToLatexBodyOnly('<p>The <title> element names the page</p><p>second</p>')).toBe(
+      htmlToLatexBodyOnly('<p>The <x> element names the page</p><p>second</p>'),
+    );
+    expect(htmlToLatexBodyOnly('<p>Use <style> for CSS.</p><h1>Next</h1>')).toBe('Use  for CSS.\n\n\\section{Next}');
+    expect(htmlToLatexBodyOnly('<style>a{}</style><p>one</p><style>b{}<p>two</p>')).toContain('two');
   });
 
   it('skips the content inside a paragraph, list and table too', () => {
@@ -297,7 +301,9 @@ describe('htmlToLatexBodyOnly skips script, style and title content', () => {
     expect(htmlToLatexBodyOnly('<ul><script>x()</script><li>a</li></ul>')).toBe(
       '\\begin{itemize}\n\\item a\n\\end{itemize}',
     );
-    expect(htmlToLatexBodyOnly('<table><style>td{}</style><tr><td>1</td></tr></table>')).not.toContain('td');
+    expect(htmlToLatexBodyOnly('<table><style>td{}</style><tr><td>1</td></tr></table>')).toBe(
+      htmlToLatexBodyOnly('<table><tr><td>1</td></tr></table>'),
+    );
   });
 
   it('keeps the content of elements whose names only start with script, style or title', () => {
