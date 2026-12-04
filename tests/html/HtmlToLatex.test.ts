@@ -374,6 +374,7 @@ describe('htmlToLatexBodyOnly line breaks', () => {
     ['<ul><li><br>x</li></ul>', '\\begin{itemize}\n\\item x\n\\end{itemize}'],
     ['<ul><li>a<ul><li>b</li></ul><br>c</li></ul>', '\\begin{itemize}\n\\item a\\begin{itemize}\n\\item b\n\\end{itemize}\nc\n\\end{itemize}'],
     ['<blockquote><br>x</blockquote>', '\\begin{quote}\nx\n\\end{quote}'],
+    ['<blockquote><p>a</p><p><br></p><p>b</p></blockquote>', '\\begin{quote}\n\na\n\nb\n\n\\end{quote}'],
   ])('drops a <br> with no line to end: %j', (input, expected) => {
     expect(htmlToLatexBodyOnly(input)).toBe(expected);
   });
