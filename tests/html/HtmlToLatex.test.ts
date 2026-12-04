@@ -251,17 +251,15 @@ describe('htmlToLatexBodyOnly with malformed HTML', () => {
       '\\textbf{H} & \\textbf{I} \\\\\n\\midrule\n1 & 2 \\\\',
     ],
     ['<table>\n<tr>\n<td>A\n<td>B\n<tr>\n<td>C\n<td>D\n</table>', 'A  & B  \\\\\n\\midrule\nC  & D  \\\\'],
-    ['<table><tr><td><b>A<td><ul><li>B<tr><td>C<td>D</table>', null],
+    // The open <b> and list end with their cell, so each row still has two cells
+    [
+      '<table><tr><td><b>A<td><ul><li>B<tr><td>C<td>D</table>',
+      '\\textbf{A} & \\begin{itemize}\n\\item B\n\\end{itemize}\n \\\\\n\\midrule\nC & D \\\\',
+    ],
   ])('ends a cell or row at the next <td>, <th> or <tr> when its end tag is omitted: %j', (input, rows) => {
-    const latex = htmlToLatexBodyOnly(input);
-    expect(latex).toContain('\\begin{tabular}{ll}\n');
-    if (rows !== null) {
-      expect(latex).toBe('\\begin{tabular}{ll}\n\\toprule\n' + rows + '\n\\bottomrule\n\\end{tabular}');
-    } else {
-      // The open <b> and list end with their cell, so each row still has two cells
-      expect(latex).toContain('\\textbf{A} & \\begin{itemize}\n\\item B\n\\end{itemize}\n \\\\\n');
-      expect(latex).toContain('C & D \\\\\n');
-    }
+    expect(htmlToLatexBodyOnly(input)).toBe(
+      '\\begin{tabular}{ll}\n\\toprule\n' + rows + '\n\\bottomrule\n\\end{tabular}',
+    );
   });
 
   it("does not end the outer cell at a nested table's <td>", () => {
@@ -299,13 +297,12 @@ describe('htmlToLatexBodyOnly with malformed HTML', () => {
   // A <tr> that ends an empty row, or that nothing follows, leaves a row without
   // cells; like a browser, the tabular shows nothing for it
   it.each([
-    '<table><tr><tr><td>A<td>B<tr><td>C<td>D</table>',
-    '<table><tr><td>A<td>B<tr><td>C<td>D<tr></table>',
-    '<table><tr></tr><tr><td>A</td><td>B</td></tr><tr>loose</tr><tr><td>C</td><td>D</td></tr></table>',
-  ])('leaves a row without cells out of the tabular: %j', input => {
+    ['<table><tr><tr><td>A<td>B<tr><td>C<td>D</table>', ''],
+    ['<table><tr><td>A<td>B<tr><td>C<td>D<tr></table>', ''],
+    ['<table><tr></tr><tr><td>A</td><td>B</td></tr><tr>loose</tr><tr><td>C</td><td>D</td></tr></table>', 'loose\n'],
+  ])('leaves a row without cells out of the tabular: %j', (input, stray) => {
     expect(htmlToLatexBodyOnly(input)).toBe(
-      (input.includes('loose') ? 'loose\n' : '') +
-        '\\begin{tabular}{ll}\n\\toprule\nA & B \\\\\n\\midrule\nC & D \\\\\n\\bottomrule\n\\end{tabular}',
+      stray + '\\begin{tabular}{ll}\n\\toprule\nA & B \\\\\n\\midrule\nC & D \\\\\n\\bottomrule\n\\end{tabular}',
     );
   });
 
