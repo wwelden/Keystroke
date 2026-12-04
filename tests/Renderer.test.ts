@@ -218,6 +218,19 @@ describe('Renderer', () => {
             expect(renderer.render(rule)).toBe('<hr>\n');
         });
 
+        // #127: the newline closing a rule's line is not a line break.
+        it('should not render the newline that directly follows a rule', () => {
+            const doc = new DocumentNode();
+            doc.children.push(
+                new HorizontalRuleNode(new Token(TokenType.HORIZONTAL_RULE, '---')),
+                new NewlineNode(new Token(TokenType.NEWLINE, '\n')),
+                new NewlineNode(new Token(TokenType.NEWLINE, '\n')),
+                new TextNode(new Token(TokenType.TEXT, 'text'), 'text'),
+            );
+
+            expect(renderer.render(doc)).toBe('<hr>\n<br>\ntext');
+        });
+
         it('should render newlines', () => {
             const token = new Token(TokenType.NEWLINE, '\n');
             const newline = new NewlineNode(token);

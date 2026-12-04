@@ -53,7 +53,7 @@ $e^(i*pi) + 1 = 0$
 
     // The proof is typeset with the page's palette. Colors come in as CSS variables
     // (see previewVars) so the proof follows the light/dark theme.
-    const BLOCKS = 'h1, h2, h3, h4, h5, h6, ul, ol, blockquote, hr';
+    const BLOCKS = 'h1, h2, h3, h4, h5, h6, ul, ol, blockquote';
     const PREVIEW_CSS = `
         @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=DM+Mono&display=swap');
         body { font: 18px/1.6 "Newsreader", Georgia, serif; color: var(--ink); background: var(--sheet);
@@ -63,8 +63,10 @@ $e^(i*pi) + 1 = 0$
              color: var(--accent); margin: 1.8em 0 .5em; }
         h3 { font-size: 1.25em; font-style: italic; font-weight: 400; margin: 1.2em 0 .2em; }
         h4, h5, h6 { font-size: 1em; font-weight: 600; margin: 1em 0 .2em; }
-        /* The renderer emits a <br> for every newline; blocks already have margins. */
-        :is(${BLOCKS}) + br, br:has(+ :is(${BLOCKS})) { display: none; }
+        /* The renderer emits a <br> for every newline; blocks already have margins.
+           A rule's own newline isn't rendered, so a <br> after an <hr> is one the
+           writer typed and stays visible. */
+        :is(${BLOCKS}) + br, br:has(+ :is(${BLOCKS}, hr)) { display: none; }
         code { font-family: "DM Mono", monospace; font-size: .78em; background: var(--code);
                padding: .12em .4em; border-radius: 3px; }
         pre code { display: block; padding: 1em; overflow-x: auto; }

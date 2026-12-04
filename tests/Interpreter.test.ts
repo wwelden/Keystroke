@@ -315,6 +315,38 @@ describe('Markdown Interpreter', () => {
         });
     });
 
+    // Regression for #127: the newline that ends a rule's line is not a line
+    // break, just as after a heading. Blank lines after it still are.
+    describe('Newline after a horizontal rule', () => {
+        it.each([
+            ['---\ntext', '<hr>\ntext'],
+            ['---\n\ntext', '<hr>\n<br>\ntext'],
+            ['---\n\n\ntext', '<hr>\n<br>\n<br>\ntext'],
+            ['---\n', '<hr>\n'],
+            ['a\n---\nb', 'a<br>\n<hr>\nb'],
+            ['---\n---\nb', '<hr>\n<hr>\nb'],
+            ['---\n# H\ntext', '<hr>\n<h1>H</h1>\ntext'],
+        ])('%j renders no <br> for the rule\'s own newline', (input, expected) => {
+            expect(processMarkdown(input)).toBe(expected);
+        });
+
+        // Only the rule's own newline is dropped: every other one still breaks.
+        it.each([
+            ['---\ntext\nmore', '<hr>\ntext<br>\nmore'],
+            ['---tail\nmore', '<hr>\ntail<br>\nmore'],
+            ['a\nb', 'a<br>\nb'],
+            ['# T\n\ntext', '<h1>T</h1>\n<br>\ntext'],
+        ])('%j keeps its other line breaks', (input, expected) => {
+            expect(processMarkdown(input)).toBe(expected);
+        });
+
+        // The AST still records the newline (tests/Parser.test.ts pins it too).
+        it('leaves the NEWLINE node in the AST', () => {
+            const doc = new Parser(new Lexer('---\ntext')).parse();
+            expect(doc.children.map(c => c.type)).toEqual(['HORIZONTAL_RULE', 'NEWLINE', 'TEXT']);
+        });
+    });
+
     // Regression for #58: an unparenthesized script ends at the operand, so it
     // keeps a leading sign and leaves any following operator outside.
     describe('Unparenthesized script operands', () => {

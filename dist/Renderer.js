@@ -46,7 +46,7 @@ export class Renderer {
             case TokenType.LEFT_PARENTHESIS:
                 return `(${this.renderChildren(node)})`;
             case TokenType.DOCUMENT:
-                return node.children.map(child => this.render(child)).join("");
+                return this.renderChildren(node);
             case TokenType.ITALIC:
                 return `<i>${this.renderChildren(node)}</i>`;
             case TokenType.STRIKETHROUGH:
@@ -94,6 +94,10 @@ export class Renderer {
     }
     renderChildren(node) {
         // Don't join with spaces - let the actual Space nodes handle spacing
-        return node.children.map(child => this.render(child)).join("");
+        return node.children
+            // A rule ends its own line, like a heading, so the newline right
+            // after it is not a line break. Blank lines after it still are.
+            .filter((child, i, siblings) => !(child.type === TokenType.NEWLINE && siblings[i - 1]?.type === TokenType.HORIZONTAL_RULE))
+            .map(child => this.render(child)).join("");
     }
 }
