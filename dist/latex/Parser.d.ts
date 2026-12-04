@@ -53,7 +53,8 @@ export declare class Parser {
      * closing brace is left as curToken for the caller. Also returns the
      * group's source text (whitespace collapsed) for CommandNode.value.
      * With `mathIsLiteral`, commands between $ or $$ delimiters stay literal
-     * too, so the math source reaches the page in one piece.
+     * too, here and in nested commands, so the math source reaches the page
+     * in one piece.
      */
     private parseBraceChildren;
     /**

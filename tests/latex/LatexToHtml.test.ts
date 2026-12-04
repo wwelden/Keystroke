@@ -472,6 +472,9 @@ describe('LaTeX section titles (#122)', () => {
             String.raw`\section{\textbf{Law}: $\textbf{F}$ and $$\textit{x}$$ \textit{ok}}`,
             String.raw`<h1><strong>Law</strong>: $\textbf{F}$ and $$\textit{x}$$ <em>ok</em></h1>`,
         ],
+        // ...also inside a command in the title
+        [String.raw`\section{\textbf{Vector $\textbf{v}$}}`, String.raw`<h1><strong>Vector $\textbf{v}$</strong></h1>`],
+        [String.raw`\section{\href{u}{$\textit{x}$ \textit{y}}}`, String.raw`<h1><a href="u">$\textit{x}$ <em>y</em></a></h1>`],
     ])('%s renders the commands in its title', (input, expected) => {
         expect(body(input)).toEqual([expected, []]);
     });

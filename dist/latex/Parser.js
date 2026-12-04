@@ -181,7 +181,7 @@ export class Parser {
         section.children = children;
         return section;
     }
-    parseCommand() {
+    parseCommand(mathIsLiteral = false) {
         const commandType = this.curToken.type;
         const command = this.curToken.literal;
         let value = '';
@@ -199,7 +199,7 @@ export class Parser {
                 value = this.readBraceContent();
             }
             else {
-                ({ value, children } = this.parseBraceChildren());
+                ({ value, children } = this.parseBraceChildren(mathIsLiteral));
             }
         }
         const node = new CommandNode(commandType, command, value, options);
@@ -350,7 +350,7 @@ export class Parser {
         item.children = groupParagraphs(item.children, flow);
         return item;
     }
-    parseHref() {
+    parseHref(mathIsLiteral = false) {
         let url = '';
         let text = '';
         if (this.expectPeek(TokenType.LBRACE)) {
@@ -358,7 +358,7 @@ export class Parser {
         }
         let children = [];
         if (this.expectPeek(TokenType.LBRACE)) {
-            ({ value: text, children } = this.parseBraceChildren());
+            ({ value: text, children } = this.parseBraceChildren(mathIsLiteral));
         }
         const node = new CommandNode(TokenType.HREF, 'href', text, url);
         node.children = children;
@@ -411,7 +411,8 @@ export class Parser {
      * closing brace is left as curToken for the caller. Also returns the
      * group's source text (whitespace collapsed) for CommandNode.value.
      * With `mathIsLiteral`, commands between $ or $$ delimiters stay literal
-     * too, so the math source reaches the page in one piece.
+     * too, here and in nested commands, so the math source reaches the page
+     * in one piece.
      */
     parseBraceChildren(mathIsLiteral = false) {
         const children = [];
@@ -458,7 +459,7 @@ export class Parser {
             const isNestedCommand = !inMath && NESTED_COMMANDS.has(tok.type) && (this.peekTokenIs(TokenType.LBRACE) ||
                 (tok.type !== TokenType.HREF && this.peekIsOptionalBeforeBrace()));
             if (isNestedCommand) {
-                const node = (tok.type === TokenType.HREF ? this.parseHref() : this.parseCommand());
+                const node = (tok.type === TokenType.HREF ? this.parseHref(mathIsLiteral) : this.parseCommand(mathIsLiteral));
                 // \textit{ b } spaces itself from its siblings, as appendElement does at top level
                 if (this.braceLeadingSpace && (text !== '' || children.length > 0) && !text.endsWith(' ')) {
                     text += ' ';

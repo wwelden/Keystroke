@@ -444,9 +444,19 @@ describe('latex Parser', () => {
                 const rescanCalls = countLexerCalls(() => {
                     expected = parseToJson(newRescanningParser(input));
                 });
+                // Count the short titles the parser under test finds
+                const p = newParser(input);
+                const lookahead = p['peekIsOptionalBeforeBrace'].bind(p);
+                p['peekIsOptionalBeforeBrace'] = (withinParagraph?: boolean) => {
+                    const found = lookahead(withinParagraph);
+                    if (found && withinParagraph) {
+                        shortTitles++;
+                    }
+                    return found;
+                };
                 let actual = '';
                 const calls = countLexerCalls(() => {
-                    actual = parseToJson(newParser(input));
+                    actual = parseToJson(p);
                 });
 
                 if (actual !== expected) {
@@ -454,9 +464,6 @@ describe('latex Parser', () => {
                 }
                 if (calls < rescanCalls) {
                     skippedScans++;
-                }
-                if (/section\*?\[/.test(input) && !actual.includes('got LBRACKET')) {
-                    shortTitles++;
                 }
             }
             // The inputs must reach the remembered range and include short titles that parse
