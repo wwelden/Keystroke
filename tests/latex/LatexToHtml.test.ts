@@ -666,6 +666,9 @@ describe('LaTeX \\emph, table lines and text symbols (#123)', () => {
         [String.raw`\textbf{a\textbackslash b} c`, String.raw`<strong>a\b</strong> c`],
         [String.raw`\texttt{a\textasciitilde b}`, '<code>a~b</code>'],
         [String.raw`\section{a\textasciicircum b}`, '<h1>a^b</h1>'],
+        [String.raw`\href{http://e.com/\textasciitilde u}{x}`, '<a href="http://e.com/~u">x</a>'],
+        // The text around a symbol is still escaped
+        [String.raw`<b>a\textbackslash b</b>`, String.raw`&lt;b&gt;a\b&lt;/b&gt;`],
         [String.raw`\begin{tabular}{ll}a\textbackslash & b \\\end{tabular}`, '<table>\n<tr><td>a\\</td><td>b</td></tr>\n</table>'],
     ])('%s renders the symbol as its character', (input, expected) => {
         expect(latexToHtmlBodyOnly(input)).toBe(expected);
