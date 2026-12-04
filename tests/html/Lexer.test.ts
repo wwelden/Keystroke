@@ -312,6 +312,10 @@ describe('html Lexer', () => {
       ['<p>&#x5C;textbf&#x7B;x&#x7D;</p>', '<p>\\textbf{x}</p>'],
       ['<pre>&#92;end{lstlisting}</pre>', '<pre>\\end{lstlisting}</pre>'],
       ['<code>a&#95;b</code>', '<code>a_b</code>'],
+      // decoded whitespace collapses like written whitespace; U+00A0 does not
+      ['<p>a&#32;&#10;&#9;b &#x20; c</p>', '<p>a \n\tb   c</p>'],
+      ['<p>a&#160;&#xA0;b</p>', '<p>a&nbsp;&nbsp;b</p>'],
+      ['<pre><code class="language-&#103;o">x</code></pre>', '<pre><code class="language-go">x</code></pre>'],
     ])('%j renders like the literal %j', (references, written) => {
       expect(htmlToLatexBodyOnly(references)).toBe(htmlToLatexBodyOnly(written));
     });
