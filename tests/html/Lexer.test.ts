@@ -96,6 +96,47 @@ describe('html Lexer', () => {
       expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_OPEN, literal: '<!-- a > b -->' });
       expect(l.nextToken()).toMatchObject({ type: TokenType.TEXT, literal: 'x' });
     });
+
+    it('emits no token for the content of <script>, <style> and <title> (#119)', () => {
+      const l = new Lexer('<style>p > b { }</style><SCRIPT>a <b> c</SCRIPT><title>T &amp; <i>t</i></title>x');
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_OPEN, literal: '<style>' });
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_CLOSE, literal: '</style>' });
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_OPEN, literal: '<SCRIPT>' });
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_CLOSE, literal: '</SCRIPT>' });
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_OPEN, literal: '<title>' });
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_CLOSE, literal: '</title>' });
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TEXT, literal: 'x' });
+      expect(l.nextToken().type).toBe(TokenType.EOF);
+    });
+
+    it('lexes the rest as usual after a <script> that is never closed', () => {
+      const l = new Lexer('<script>a<p>b');
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TAG_OPEN, literal: '<script>' });
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TEXT, literal: 'a' });
+      expect(l.nextToken().type).toBe(TokenType.P);
+      expect(l.nextToken()).toMatchObject({ type: TokenType.TEXT, literal: 'b' });
+      expect(l.nextToken().type).toBe(TokenType.EOF);
+
+      for (const input of ['<script>', '<script', '<script src="a']) {
+        const unterminated = new Lexer(input);
+        expect(unterminated.nextToken().type).toBe(TokenType.TAG_OPEN);
+        expect(unterminated.nextToken().type).toBe(TokenType.EOF);
+      }
+    });
+
+    it('searches for a missing closing tag once, however many tags are unclosed', () => {
+      const l = new Lexer('<style>'.repeat(3) + 'x</script>');
+      const exec = jest.spyOn(RegExp.prototype, 'exec');
+      try {
+        while (l.nextToken().type !== TokenType.EOF) {
+          // drain
+        }
+        const searches = exec.mock.contexts.filter(re => (re as RegExp).source.startsWith('<\\/style'));
+        expect(searches).toHaveLength(1);
+      } finally {
+        exec.mockRestore();
+      }
+    });
   });
 
   describe('getTokenTypeFromTag', () => {

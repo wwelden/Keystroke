@@ -4,7 +4,10 @@ import {
   htmlToLatexWithOptions,
   parseHtml,
   Converter,
+  Renderer,
   DocumentNode,
+  TextNode,
+  BreakNode,
   h1ToSection,
   h2ToSubsection,
   h3ToSubsubsection,
@@ -13,6 +16,9 @@ import {
   codeToTexttt,
   linkToHref,
 } from '../../src/html';
+import type { Node } from '../../src/html';
+import { latexToHtml } from '../../src/latex';
+import { compile } from '../../src';
 
 describe('htmlToLatex', () => {
   it('converts a header', () => {
@@ -202,6 +208,94 @@ describe('htmlToLatexBodyOnly preserves content', () => {
     );
   });
 
+  // Regression tests for #115: every <br> became \\, which ends the row inside a
+  // table cell and stops LaTeX ("There's no line here to end") where no line
+  // precedes it, as after the heading in the Markdown compiler's own output.
+  describe('line breaks', () => {
+    it('keeps a table cell with a line break in one cell', () => {
+      expect(htmlToLatexBodyOnly('<table><tr><td>A<br>B</td><td>C</td></tr></table>')).toBe(
+        '\\begin{tabular}{ll}\n\\toprule\n\\begin{tabular}[t]{@{}l@{}}A\\\\B\\end{tabular} & C \\\\\n\\midrule\n\\bottomrule\n\\end{tabular}',
+      );
+    });
+
+    it.each([
+      ['<th>H<br>h</th>', '\\textbf{\\begin{tabular}[t]{@{}l@{}}H\\\\h\\end{tabular}}'],
+      ['<td>a<br>b<br>c</td>', '\\begin{tabular}[t]{@{}l@{}}a\\\\b\\\\c\\end{tabular}'],
+      ['<td><b>a</b><br>x &amp; y</td>', '\\begin{tabular}[t]{@{}l@{}}\\textbf{a}\\\\x \\& y\\end{tabular}'],
+      ['<td>a<br></td>', '\\begin{tabular}[t]{@{}l@{}}a\\\\\\end{tabular}'],
+      ['<td><br>b</td>', '\\begin{tabular}[t]{@{}l@{}}\\\\b\\end{tabular}'],
+    ])('stacks the lines of the cell %j', (cell, expected) => {
+      expect(htmlToLatexBodyOnly('<table><tr>' + cell + '</tr></table>')).toBe(
+        '\\begin{tabular}{l}\n\\toprule\n' + expected + ' \\\\\n\\midrule\n\\bottomrule\n\\end{tabular}',
+      );
+    });
+
+    it('drops the <br> the Markdown compiler emits after a heading', () => {
+      const html = compile('# Title\n\nSome text.\n');
+      expect(htmlToLatex(html)).not.toMatch(/\\section\{Title\}\s*\\\\/);
+      expect(htmlToLatexBodyOnly(html)).toBe('\\section{Title}\n Some text.\n\\\\');
+    });
+
+    it('drops the second <br> the Markdown compiler emits between paragraphs', () => {
+      expect(htmlToLatexBodyOnly(compile('para one\n\npara two\n'))).toBe('para one\n\\\\\n\n para two\n\\\\');
+    });
+
+    it.each([
+      ['<p><br></p><p>x</p>', 'x'],
+      ['<p> <br>x</p>', 'x'],
+      ['<p><br><br>x</p>', 'x'],
+      ['<br>x', 'x'],
+      ['<p>x</p><br>y', 'x\n\ny'],
+      ['<h2>T</h2><br>x', '\\subsection{T}\nx'],
+      ['<hr><br>x', '\\hrule\n\nx'],
+      ['<ul><li>a</li></ul><br>x', '\\begin{itemize}\n\\item a\n\\end{itemize}\n\nx'],
+      ['<pre>a</pre><br>x', '\\begin{lstlisting}\na\n\\end{lstlisting}\n\nx'],
+      ['<table><tr><td>A</td></tr></table><br>x', '\\begin{tabular}{l}\n\\toprule\nA \\\\\n\\midrule\n\\bottomrule\n\\end{tabular}\n\nx'],
+      ['a<br><br><br>b', 'a\n\\\\\n\nb'],
+      ['<ul><li><br>x</li></ul>', '\\begin{itemize}\n\\item x\n\\end{itemize}'],
+      ['<ul><li>a<ul><li>b</li></ul><br>c</li></ul>', '\\begin{itemize}\n\\item a\\begin{itemize}\n\\item b\n\\end{itemize}\nc\n\\end{itemize}'],
+      ['<blockquote><br>x</blockquote>', '\\begin{quote}\nx\n\\end{quote}'],
+      ['<blockquote><p>a</p><p><br></p><p>b</p></blockquote>', '\\begin{quote}\n\na\n\nb\n\n\\end{quote}'],
+      ['<ul><li><p>a</p><p><br>b</p></li></ul>', '\\begin{itemize}\n\\item \na\n\nb\n\n\\end{itemize}'],
+      ['<ul><li>a<br><p><br>b</p></li></ul>', '\\begin{itemize}\n\\item a\\\\\n\nb\n\n\\end{itemize}'],
+    ])('drops a <br> with no line to end: %j', (input, expected) => {
+      expect(htmlToLatexBodyOnly(input)).toBe(expected);
+    });
+
+    it.each([
+      ['<p>a<br>b</p>', 'a\\\\\nb'],
+      ['<p>a<br><br>b</p>', 'a\\\\\n\\\\\nb'],
+      ['<p>a<b><br>b</b></p>', 'a\\textbf{\\\\\nb}'],
+      ['<p><b>a</b> <br>b</p>', '\\textbf{a} \\\\\nb'],
+      ['<p>a</p><p>&nbsp;<br>x</p>', 'a\n\n\n\u00A0\\\\\nx'],
+      ['<ul><li>a<br>b</li></ul>', '\\begin{itemize}\n\\item a\\\\\nb\n\\end{itemize}'],
+      ['<ul><li><p>a</p><br>b</li></ul>', '\\begin{itemize}\n\\item \na\n\\\\\nb\n\\end{itemize}'],
+      ['<blockquote>a<br>b</blockquote>', '\\begin{quote}\na\\\\\nb\n\\end{quote}'],
+      ['<ul><li>first<p><br></p>second</li></ul>', '\\begin{itemize}\n\\item first\n\\\\\n\nsecond\n\\end{itemize}'],
+      ['<ul><li>a<p><br>b</p></li></ul>', '\\begin{itemize}\n\\item a\n\\\\\nb\n\n\\end{itemize}'],
+      ['<blockquote>a<p><br>b</p></blockquote>', '\\begin{quote}\na\n\\\\\nb\n\n\\end{quote}'],
+      ['a<br>b', 'a\n\\\\\n\nb'],
+    ])('keeps a <br> that ends a line: %j', (input, expected) => {
+      expect(htmlToLatexBodyOnly(input)).toBe(expected);
+    });
+
+    it('drops a <br> with no line to end on every document render path', () => {
+      const { document } = parseHtml('<h1>T</h1><br>x<br><br>y');
+      const body = '\\section{T}\nx\n\\\\\n\ny\n';
+      expect(document.renderLaTeX()).toContain('\\begin{document}\n\n' + body + '\\end{document}');
+      expect(htmlToLatex('<h1>T</h1><br>x<br><br>y')).toContain('\\begin{document}\n\n' + body + '\\end{document}');
+      expect(htmlToLatexWithOptions('<h1>T</h1><br>x<br><br>y', {})).toBe(body);
+      expect(new Renderer().renderWithCustomPreamble(document, '\\documentclass{book}')).toBe(
+        '\\documentclass{book}\n\\begin{document}\n\n' + body + '\\end{document}',
+      );
+    });
+
+    it('still renders a missing document child as nothing', () => {
+      const document = new DocumentNode([new TextNode('a'), null as unknown as Node, new BreakNode(), new TextNode('b')]);
+      expect(new Renderer().renderBodyOnly(document)).toBe('a\n\nb');
+    });
+  });
+
   it('leaves a mismatched closing tag for the enclosing element', () => {
     expect(htmlToLatexBodyOnly('<ul><li>a<b>b</li><li>c</li></ul>')).toBe(
       '\\begin{itemize}\n\\item a\\textbf{b}\n\\item c\n\\end{itemize}',
@@ -244,5 +338,79 @@ describe('htmlToLatexBodyOnly with malformed HTML', () => {
     expect(htmlToLatexBodyOnly('<ul>stray<li>a</li></ul>')).toBe(
       '\\begin{itemize}\n\\item stray\n\\item a\n\\end{itemize}',
     );
+  });
+});
+
+// #119: <script>, <style> and <title> hold code and the page name, not document text
+describe('htmlToLatexBodyOnly skips script, style and title content', () => {
+  it('drops <style> and <script> content', () => {
+    expect(htmlToLatexBodyOnly('<style>body{color:red}</style><script>alert(1)</script><p>hi</p>')).toBe('hi');
+  });
+
+  it('converts a latexToHtml page back without its CSS or title', () => {
+    expect(htmlToLatexBodyOnly(latexToHtml('\\section{Hi}'))).toBe('\\section{Hi}');
+  });
+
+  it('keeps an entity-escaped <script> inside <pre>', () => {
+    expect(htmlToLatexBodyOnly('<pre>&lt;script&gt;alert(1)&lt;/script&gt;</pre>')).toBe(
+      '\\begin{lstlisting}\n<script>alert(1)</script>\n\\end{lstlisting}',
+    );
+  });
+
+  it('drops <title> and the rest of the head', () => {
+    expect(
+      htmlToLatexBodyOnly(
+        '<html><head><meta charset="utf-8"><title>My page</title><link rel="stylesheet" href="a.css"></head>' +
+          '<body><p>hi</p></body></html>',
+      ),
+    ).toBe('hi');
+  });
+
+  it('does not read tags inside the skipped content as tags', () => {
+    expect(htmlToLatexBodyOnly('<script>if (a < b) document.write("<p>no</p>")</script><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<title>The <script> tag</title><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<style>a > b { content: "</p>" }</style><p>hi</p>')).toBe('hi');
+  });
+
+  it('matches the closing tag case-insensitively, with attributes and spacing', () => {
+    expect(htmlToLatexBodyOnly('<SCRIPT type="text/javascript">alert(1)</Script\n><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<Style media="print">p{}</STYLE ><p>hi</p>')).toBe('hi');
+  });
+
+  it('does not end the content at a longer tag name', () => {
+    expect(htmlToLatexBodyOnly('<script>a</scripts>b</script><p>hi</p>')).toBe('hi');
+  });
+
+  it('keeps the rest of the document when the closing tag is missing', () => {
+    expect(htmlToLatexBodyOnly('<p>The <title> element names the page</p><p>second</p>')).toBe(
+      htmlToLatexBodyOnly('<p>The <x> element names the page</p><p>second</p>'),
+    );
+    expect(htmlToLatexBodyOnly('<p>Use <style> for CSS.</p><h1>Next</h1>')).toBe('Use  for CSS.\n\n\\section{Next}');
+    expect(htmlToLatexBodyOnly('<style>a{}</style><p>one</p><style>b{}<p>two</p>')).toContain('two');
+  });
+
+  it('skips the content inside a paragraph, list and table too', () => {
+    expect(htmlToLatexBodyOnly('<p>a<script>x()</script>b</p>')).toBe('ab');
+    expect(htmlToLatexBodyOnly('<ul><script>x()</script><li>a</li></ul>')).toBe(
+      '\\begin{itemize}\n\\item a\n\\end{itemize}',
+    );
+    expect(htmlToLatexBodyOnly('<table><style>td{}</style><tr><td>1</td></tr></table>')).toBe(
+      htmlToLatexBodyOnly('<table><tr><td>1</td></tr></table>'),
+    );
+  });
+
+  it('keeps the content of elements whose names only start with script, style or title', () => {
+    expect(htmlToLatexBodyOnly('<style-guide>kept</style-guide><p>hi</p>')).toBe('kept\n\nhi');
+    expect(htmlToLatexBodyOnly('<titlebar>kept</titlebar>')).toBe('kept');
+    expect(htmlToLatexBodyOnly('<s>struck</s>')).toBe('\\sout{struck}');
+  });
+
+  it('treats a self-closing <script/> as empty', () => {
+    expect(htmlToLatexBodyOnly('<script src="a.js"/><p>hi</p></script>')).toBe('hi');
+  });
+
+  it('keeps text after a comment or escaped text that mentions the tags', () => {
+    expect(htmlToLatexBodyOnly('<!-- <script> --><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<p>a &lt;style&gt; b &lt;/style&gt; c</p>')).toBe('a <style> b </style> c');
   });
 });

@@ -17,6 +17,9 @@ import {
     minimalOptions,
     academicOptions,
     EnvironmentNode,
+    SectionNode,
+    MathNode,
+    Lexer,
 } from '../../src/latex';
 
 describe('latex public API', () => {
@@ -444,6 +447,124 @@ describe('nested formatting commands', () => {
     });
 });
 
+
+// Regression tests for https://github.com/wwelden/Keystroke/issues/122.
+describe('LaTeX section titles (#122)', () => {
+    const body = (input: string): [string, string[]] => [latexToHtmlBodyOnly(input), parseLatex(input).errors];
+
+    it.each([
+        [String.raw`\section[Short]{Long}`, '<h1>Long</h1>'],
+        [String.raw`\subsection*[Short]{Long} after`, '<h2>Long</h2>\nafter'],
+        [String.raw`\section [Short] {Long}`, '<h1>Long</h1>'],
+        ['\\section[Short\ntitle]{Long}', '<h1>Long</h1>'],
+        [String.raw`\section[A short $x$ one]{The \textit{long} one}`, '<h1>The <em>long</em> one</h1>'],
+    ])('%s shows the long title and drops the short one', (input, expected) => {
+        expect(body(input)).toEqual([expected, []]);
+    });
+
+    it.each([
+        [String.raw`\section{The \textbf{bold} title}`, '<h1>The <strong>bold</strong> title</h1>'],
+        [String.raw`\subsection{\textit{a \textbf{b}} \texttt{c}}`, '<h2><em>a <strong>b</strong></em> <code>c</code></h2>'],
+        [String.raw`\section{\href{https://example.com}{link}}`, '<h1><a href="https://example.com">link</a></h1>'],
+        [String.raw`\section{a\textbf{ b }c}`, '<h1>a <strong>b</strong> c</h1>'],
+        [String.raw`\section{\$5 \textbf{off}}`, '<h1>$5 <strong>off</strong></h1>'],
+        [
+            String.raw`\section{\textbf{Law}: $\textbf{F}$ and $$\textit{x}$$ \textit{ok}}`,
+            String.raw`<h1><strong>Law</strong>: $\textbf{F}$ and $$\textit{x}$$ <em>ok</em></h1>`,
+        ],
+        // ...also inside a command in the title
+        [String.raw`\section{\textbf{Vector $\textbf{v}$}}`, String.raw`<h1><strong>Vector $\textbf{v}$</strong></h1>`],
+        [String.raw`\section{\href{u}{$\textit{x}$ \textit{y}}}`, String.raw`<h1><a href="u">$\textit{x}$ <em>y</em></a></h1>`],
+    ])('%s renders the commands in its title', (input, expected) => {
+        expect(body(input)).toEqual([expected, []]);
+    });
+
+    it('escapes title text around and inside nested commands', () => {
+        expect(latexToHtmlBodyOnly(String.raw`\section{a <b> \textit{<i>} & "c"}`))
+            .toBe('<h1>a &lt;b&gt; <em>&lt;i&gt;</em> &amp; &quot;c&quot;</h1>');
+        expect(latexToHtmlBodyOnly(String.raw`\section{\href{javascript:alert(1)}{x}}`)).toBe('<h1>x</h1>');
+        expect(latexToHtmlBodyOnly(String.raw`\section{\href{"><script>}{x}}`))
+            .toBe('<h1><a href="&quot;&gt;&lt;script&gt;">x</a></h1>');
+    });
+
+    it.each([
+        [String.raw`\section*{A}`, '<h1>A</h1>', []],
+        [String.raw`\section{Up 5\% <now>}`, '<h1>Up 5% &lt;now&gt;</h1>', []],
+        [String.raw`\section{The $x$ case}`, '<h1>The $x$ case</h1>', []],
+        [String.raw`\section{a \foo{b} \textbf c}`, '<h1>a \\foo{b} \\textbf c</h1>', []],
+        // An optional argument that no {title} follows is still not a short title
+        [String.raw`\section[Short] text`, '<h1></h1>\n[Short] text', ['expected next token to be LBRACE, got LBRACKET instead']],
+        ['\\section[unclosed\n\nrest', '<h1></h1>\n<p>[unclosed</p>\n<p>rest</p>', ['expected next token to be LBRACE, got LBRACKET instead']],
+        // An unclosed "[" does not reach a later "]{" in another paragraph
+        [
+            '\\section[Intro\n\nSome prose.\n\nAs in \\cite[p. 5]{knuth}, it works.',
+            '<h1></h1>\n<p>[Intro</p>\n<p>Some prose.</p>\n<p>As in \\cite[p. 5]{knuth}, it works.</p>',
+            ['expected next token to be LBRACE, got LBRACKET instead'],
+        ],
+        // ...and the scan that stopped at the blank line does not hide \textit[o p]{c} from \textbf
+        [
+            '\\section[a \\textbf{b \\textit[o\n\np]{c}}',
+            '<h1></h1>\n[a <strong>b <em>c</em></strong>',
+            ['expected next token to be LBRACE, got LBRACKET instead'],
+        ],
+        // Math stays whole for MathJax, even around formatting commands
+        [String.raw`\section{Force $\textbf{F} = m\textbf{a}$}`, String.raw`<h1>Force $\textbf{F} = m\textbf{a}$</h1>`, []],
+        [String.raw`\section{a $x \textbf{b}}`, String.raw`<h1>a $x \textbf{b}</h1>`, []],
+    ])('%s renders as it did before', (input, expected, errors) => {
+        expect(body(input)).toEqual([expected, errors]);
+    });
+
+    it('stops at an unclosed title without consuming past EOF', () => {
+        expect(body(String.raw`\section{a \textbf{b`)).toEqual([
+            '<h1>a <strong>b</strong></h1>',
+            ['unterminated group: missing closing }', 'unterminated group: missing closing }'],
+        ]);
+    });
+
+    it('scans ahead once over a run of unclosed short titles (#121)', () => {
+        const input = String.raw`\section[`.repeat(2000);
+        const spy = jest.spyOn(Lexer.prototype, 'nextToken');
+        try {
+            parseLatex(input);
+            // 4001 tokens: one pass to parse plus one failed scan. A scan per "[" would take ~2000 passes.
+            expect(spy.mock.calls.length).toBeLessThan(3 * 4001);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('keeps the source text in SectionNode.title', () => {
+        const title = (input: string): string => (parseLatex(input).document.children[0] as SectionNode).title;
+        expect(title(String.raw`\section{The \textbf{bold} title}`)).toBe(String.raw`The \textbf{bold} title`);
+        expect(title(String.raw`\section[Short]{Long}`)).toBe('Long');
+        expect(title(String.raw`\section{ Up 5\% }`)).toBe('Up 5%');
+        expect(title(String.raw`\section{5\% of \textbf{ 50\% }}`)).toBe(String.raw`5\% of \textbf{50\%}`);
+    });
+
+    it('renders a plain title from SectionNode.title, so an edited title still shows', () => {
+        const converter = new Converter();
+        const doc = converter.convertToAST(String.raw`\section{Intro}`);
+        const section = doc.children[0] as SectionNode;
+        expect(section.children).toEqual([]);
+        section.title = '1. <Intro>';
+        expect(converter.renderAST(doc)).toContain('<h1>1. &lt;Intro&gt;</h1>');
+    });
+
+    it('renders an edited title instead of the children parsed from the old one', () => {
+        const converter = new Converter();
+        const doc = converter.convertToAST(String.raw`\section{The \textbf{bold} one}`);
+        const section = doc.children[0] as SectionNode;
+        expect(converter.renderAST(doc)).toContain('<h1>The <strong>bold</strong> one</h1>');
+        section.title = '1. <New>';
+        expect(converter.renderAST(doc)).toContain('<h1>1. &lt;New&gt;</h1>');
+    });
+
+    it('passes the render context to title children', () => {
+        const section = new SectionNode(1, 'x');
+        section.children = [new MathNode('x', false)];
+        expect(section.renderHTML({ mathDelimiters: true })).toBe('<h1><span class="math-inline">\\(x\\)</span></h1>\n');
+    });
+});
 
 describe('LaTeX link destination schemes', () => {
     it.each(['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,test', 'vbscript:msgbox(1)', 'java\tscript:alert(1)'])('renders an unsafe link as plain content: %s', url => {

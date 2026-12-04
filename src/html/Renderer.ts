@@ -1,5 +1,6 @@
 import { Node, DocumentNode } from "./Ast.js";
 import { trimSpace } from "./strings.js";
+import { renderFlow } from "./flow.js";
 
 // Configurable rendering options
 export interface RenderOptions {
@@ -31,12 +32,7 @@ export class Renderer {
     }
 
     private renderChildren(doc: DocumentNode): string {
-        let result = "";
-        for (const child of doc.children) {
-            result += this.render(child);
-            result += "\n";
-        }
-        return result;
+        return renderFlow(doc.children, "\n", child => this.render(child));
     }
 
     // Renders a complete HTML document to LaTeX

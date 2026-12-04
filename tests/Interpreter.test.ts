@@ -308,6 +308,89 @@ describe('Markdown Interpreter', () => {
         });
     });
 
+    // Regression for #106: headings, blockquotes and emphasis dropped ^, ~,
+    // ], { and }, and the top level dropped ], { and }.
+    describe('Scripts and stray brackets in containers (#106)', () => {
+        it.each([
+            ['# E = mc^2', '<h1>E = mc<sup>2</sup></h1>\n'],
+            ['> H~2~O', '<blockquote>H<sub>2</sub>O</blockquote>\n'],
+            ['> H~2~O is water', '<blockquote>H<sub>2</sub>O is water</blockquote>\n'],
+            ['**x^2**', '<b>x<sup>2</sup></b>'],
+            ['_x^2_', '<i>x<sup>2</sup></i>'],
+            ['~~x~2~~', '<s>x<sub>2</sub></s>'],
+            ['## x^(a+b) = y', '<h2>x<sup>(a+b)</sup> = y</h2>\n'],
+            ['# **x^2** and _y~i_', '<h1><b>x<sup>2</sup></b> and <i>y<sub>i</sub></i></h1>\n'],
+            // The script must not swallow the container's closer or the next line
+            ['**x^2** y', '<b>x<sup>2</sup></b> y'],
+            ['~~H~2~~ y', '<s>H<sub>2</sub></s> y'],
+            ['# x^2\nnext', '<h1>x<sup>2</sup></h1>\nnext'],
+            // A complete ( group keeps the container's delimiter, as at the top level
+            ['*e^(i*pi)*', '<i>e<sup>(i*pi)</sup></i>'],
+            ['**x^(a**b)** y', '<b>x<sup>(a**b)</sup></b> y'],
+            ['_x~(n_1)_ y', '<i>x<sub>(n_1)</sub></i> y'],
+            // An unclosed ( group stops at the container's closer, so the
+            // emphasis still closes where it did before
+            ['**x^(a** y', '<b>x<sup>(a</sup></b> y'],
+            ['_x^(a_ y', '<i>x<sup>(a</sup></i> y'],
+            ['~~x~(i~~ y', '<s>x<sub>(i</sub></s> y'],
+            ['**x~(i** and **y**', '<b>x<sub>(i</sub></b> and <b>y</b>'],
+            ['# **x^(a** y', '<h1><b>x<sup>(a</sup></b> y</h1>\n'],
+            // and otherwise at the end of the line
+            ['**x^(a\nnext', '<b>x<sup>(a</sup></b><br>\nnext'],
+            ['> x~(a\n> next', '<blockquote>x<sub>(a</sub></blockquote>\n<blockquote>next</blockquote>\n'],
+        ])('%j renders scripts', (input, expected) => {
+            expect(processMarkdown(input)).toBe(expected);
+        });
+
+        it.each([
+            ['a ] {b} c', 'a ] {b} c'],
+            ['a ] {x}', 'a ] {x}'],
+            [']', ']'],
+            ['{', '{'],
+            ['}', '}'],
+            ['# use {braces} and ]', '<h1>use {braces} and ]</h1>\n'],
+            ['> use {braces} and ]', '<blockquote>use {braces} and ]</blockquote>\n'],
+            ['**a ] {b}**', '<b>a ] {b}</b>'],
+            ['_a ] {b}_', '<i>a ] {b}</i>'],
+            ['~~a ] {b}~~', '<s>a ] {b}</s>'],
+            ['# a ]\nb }', '<h1>a ]</h1>\nb }'],
+        ])('%j keeps every character', (input, expected) => {
+            const output = processMarkdown(input);
+            expect(output).toBe(expected);
+            // No typed character is lost: only the block marker and the
+            // emphasis delimiters are missing from the text.
+            const typed = input.replace(/^(#+|>) /, '').replace(/\*\*|~~|_/g, '');
+            expect(output.replace(/<[^>]+>/g, '').replace(/\n$/, '')).toBe(typed);
+        });
+
+        // Looking for a group's `)` must not rescan the line for every group.
+        it('scans a line of unclosed groups once', () => {
+            const input = '**x^(a** '.repeat(300);
+            const lexed = jest.spyOn(Lexer.prototype, 'nextToken');
+            try {
+                const output = processMarkdown(input);
+                const tokens = input.length; // more than the line's token count
+                expect(lexed.mock.calls.length).toBeLessThan(3 * tokens);
+                expect(output).toBe('<b>x<sup>(a</sup></b> '.repeat(300));
+            } finally {
+                lexed.mockRestore();
+            }
+        });
+
+        // The same inline text renders the same in every container as it does
+        // at the top level and in a list item.
+        it.each(['E = mc^2', 'H~2~O is water', 'x^(a+b)', 'x^2+y^2', 'e^(i*pi) z', 'x^(a**b)', 'a ] {b} c', '{x} y~i ]'])(
+            '%j renders the same in every container', inline => {
+                const topLevel = processMarkdown(inline);
+                expect(processMarkdown('- ' + inline)).toBe('<ul><li>' + topLevel + '</li>\n</ul>\n');
+                expect(processMarkdown('# ' + inline)).toBe('<h1>' + topLevel + '</h1>\n');
+                expect(processMarkdown('> ' + inline)).toBe('<blockquote>' + topLevel + '</blockquote>\n');
+                expect(processMarkdown('**' + inline + '**')).toBe('<b>' + topLevel + '</b>');
+                expect(processMarkdown('_' + inline + '_')).toBe('<i>' + topLevel + '</i>');
+                expect(processMarkdown('~~' + inline + '~~')).toBe('<s>' + topLevel + '</s>');
+            });
+    });
+
     describe('Complex Documents', () => {
         it('should process mixed content correctly', () => {
             const input = `# Title

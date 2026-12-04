@@ -100,11 +100,16 @@ export class SectionNode extends LaTeXNode {
         super(sectionTokenType(level), title, []);
     }
 
-    renderHTML(): string {
+    renderHTML(ctx: RenderContext = {}): string {
         // Map LaTeX section levels to HTML headers (capped at h6)
         const headerLevel = this.level > 6 ? 6 : this.level;
         const digit = String.fromCharCode(48 + headerLevel);
-        return '<h' + digit + '>' + htmlEscape(this.title) + '</h' + digit + '>\n';
+        // The parser sets children when the title has formatting commands.
+        // Any other section renders its title string, and so does one whose
+        // title was changed after the children were parsed from it.
+        const parsed = this.children.length > 0 && this.title === this.content;
+        const content = parsed ? this.renderChildrenHTML(ctx) : htmlEscape(this.title);
+        return '<h' + digit + '>' + content + '</h' + digit + '>\n';
     }
 }
 

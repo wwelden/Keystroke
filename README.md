@@ -19,10 +19,11 @@ A markdown parser and compiler written in TypeScript
 - **Text Formatting**: `**bold**`, `*italic*`, `~~strikethrough~~`
 - **Lists**:
   - Unordered: `* item` or `- item`
+  - Ordered: `1. item`. A list keeps the number it starts at, so one that begins `3. item` renders from 3
   - Checklists: `- [ ] todo` and `- [x] done`
 - **Blockquotes**: `> quoted text`
 - **Links**: `[text](url)`
-- **Code**: `` `inline code` ``
+- **Code**: `` `inline code` ``, and fenced code blocks between lines of three or more backticks, with an optional language (`` ```ts ``)
 - **Math**: `$x^2 + y~1$` with superscript and subscript
 - **Horizontal Rules**: `---`
 

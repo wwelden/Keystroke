@@ -55,7 +55,7 @@ $e^(i*pi) + 1 = 0$
     // (see previewVars) so the proof follows the light/dark theme.
     const BLOCKS = 'h1, h2, h3, h4, h5, h6, ul, ol, blockquote';
     const PREVIEW_CSS = `
-        @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=DM+Mono&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=DM+Mono&display=swap');
         body { font: 18px/1.6 "Newsreader", Georgia, serif; color: var(--ink); background: var(--sheet);
                margin: 0 auto; padding: 22px 44px 80px; max-width: 640px; font-optical-sizing: auto; }
         h1 { font-size: 2.3em; font-weight: 500; line-height: 1.08; letter-spacing: -.02em; margin: .2em 0 .5em; }
@@ -129,19 +129,46 @@ $e^(i*pi) + 1 = 0$
 
     // ── Source highlighting ────────────────────────────────────────
     // A display-only approximation of the syntax, drawn under a transparent textarea.
+    const hlMark = s => `<span class="hl-m">${s}</span>`;
+    const hlPair = (hold, inner, mark, text) => hold(hlMark(mark) + inner(text) + hlMark(mark));
+    const hlEm = mark => (hold, inner, before, text) => before + hold(`${hlMark(mark)}<em>${inner(text)}</em>${hlMark(mark)}`);
+    // The kinds of inline mark, in the order they claim text, each with what it writes.
+    // `inner` highlights the text inside a mark; code, math and link addresses are written as typed.
+    const HL_KINDS = [
+        [/\0/g, hold => hold('\0')],  // a NUL that was typed, so that every other NUL is a placeholder's
+        [/(`[^`]+`)/g, (hold, inner, code) => hold(`<span class="hl-c">${code}</span>`)],
+        [/(\$[^$]+\$)/g, (hold, inner, math) => hold(`<span class="hl-x">${math}</span>`)],
+        [/\[([^\]]+)\]\(([^)]+)\)/g, (hold, inner, text, url) =>
+            hold(`${hlMark('[')}${inner(text)}${hlMark('](')}<span class="hl-u">${url}</span>${hlMark(')')}`)],
+        [/(\*\*)(.+?)\1/g, hlPair],
+        [/(~~)(.+?)\1/g, hlPair],
+        [/(^|[^*])\*([^*]+)\*/g, hlEm('*')],
+        [/(^|[^\w])_([^_]+)_(?!\w)/g, hlEm('_')],
+    ];
+
+    // Marks up escaped text one kind of mark at a time. Each mark found is taken out of the
+    // text, leaving a numbered placeholder between two NULs, and put back at the end. So a
+    // later pattern never reads the tags an earlier one wrote and can't start or end inside
+    // its mark: it matches around the whole mark, or within the text inside it, or not at all.
+    function highlightInline(s) {
+        const held = [];
+        const hold = html => `\0${held.push(html) - 1}\0`;
+        // The text inside a mark is searched for the kinds after the mark's own: the kinds
+        // before it are already taken out, and it can't hold another of its own.
+        const search = (text, first) => HL_KINDS.slice(first).reduce((rest, [pattern, write], n) =>
+            rest.replace(pattern, (match, ...groups) => write(hold, inside => search(inside, first + n + 1), ...groups)), text);
+        const restore = text => text.replace(/\0(\d+)\0/g, (placeholder, n) => restore(held[n]));
+        return restore(search(s, 0));
+    }
+
     function highlightLine(line) {
-        let l = escapeHtml(line);
+        const l = escapeHtml(line);
         if (/^#{1,6} /.test(line)) return l.replace(/^(#+ )(.*)$/, '<span class="hl-m">$1</span><span class="hl-h">$2</span>');
         if (/^&gt; /.test(l)) return l.replace(/^(&gt; )(.*)$/, '<span class="hl-m">$1</span><span class="hl-q">$2</span>');
         if (/^-{3,}\s*$/.test(line)) return `<span class="hl-m">${l}</span>`;
-        l = l.replace(/^(\s*)(- \[[ x]\] |[-*] |\d+\. )/, '$1<span class="hl-m">$2</span>');
-        return l
-            .replace(/(`[^`]+`)/g, '<span class="hl-c">$1</span>')
-            .replace(/(\$[^$]+\$)/g, '<span class="hl-x">$1</span>')
-            .replace(/(\*\*|~~)(.+?)\1/g, '<span class="hl-m">$1</span>$2<span class="hl-m">$1</span>')
-            .replace(/(^|[^*])\*([^*]+)\*/g, '$1<span class="hl-m">*</span><em>$2</em><span class="hl-m">*</span>')
-            .replace(/(^|[^\w])_([^_]+)_(?!\w)/g, '$1<span class="hl-m">_</span><em>$2</em><span class="hl-m">_</span>')
-            .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<span class="hl-m">[</span>$1<span class="hl-m">](</span><span class="hl-u">$2</span><span class="hl-m">)</span>');
+        const list = /^(\s*)(- \[[ xX]\] |[-*] |\d+\. )/.exec(l);
+        if (!list) return highlightInline(l);
+        return list[1] + hlMark(list[2]) + highlightInline(l.slice(list[0].length));
     }
 
     function renderHighlight() {
@@ -213,14 +240,19 @@ $e^(i*pi) + 1 = 0$
     preview.srcdoc = `<!DOCTYPE html><html><head><style id="vars"></style><style>${PREVIEW_CSS}</style></head><body></body></html>`;
 
     // ── Under the hood ─────────────────────────────────────────────
-    function astText(node, depth = 0) {
-        const value = String(node.text || node.value || '').trim();
-        let out = `${'  '.repeat(depth)}<b>${escapeHtml(node.type)}</b>${value ? ' ' + escapeHtml(value.slice(0, 48)) : ''}\n`;
+    // One entry per node shown, so the pane has one line per node and the count
+    // is the number of entries. A value that spans lines (a code block) is
+    // shown on its node's line: each of its lines trimmed, blank ones dropped,
+    // and the rest joined with a space.
+    function astLines(node, depth = 0, lines = []) {
+        const value = String(node.text || node.value || '')
+            .split(/[\n\r\u2028\u2029]/).map(line => line.trim()).filter(Boolean).join(' ');
+        lines.push(`${'  '.repeat(depth)}<b>${escapeHtml(node.type)}</b>${value ? ' ' + escapeHtml(value.slice(0, 48)) : ''}\n`);
         for (const child of node.children || []) {
             if (child.type === 'SPACE' || child.type === 'NEWLINE') continue;
-            out += astText(child, depth + 1);
+            astLines(child, depth + 1, lines);
         }
-        return out;
+        return lines;
     }
 
     // Long streams are shown a page at a time so typing stays responsive.
@@ -279,17 +311,30 @@ $e^(i*pi) + 1 = 0$
         return Keystroke.parse(md);
     }
 
+    // The text and HTML the panes show now. The drawer renders on every open and
+    // on every compile while open; panes whose input is unchanged keep their nodes
+    // instead of being rebuilt. "Show more" re-renders the tokens on its own.
+    // A render that failed is not remembered, so the next one tries again.
+    const hoodShown = { md: null, html: null };
+
     function renderHood(md, html) {
-        try {
-            renderTokens(md);
-            const tree = astText(parseFor(md));
-            $('ast-out').innerHTML = tree;
-            $('ast-count').textContent = tree.split('\n').length - 1;
-        } catch (err) {
-            $('ast-out').textContent = `Could not parse: ${err}`;
+        if (md !== hoodShown.md) {
+            hoodShown.md = null;
+            try {
+                renderTokens(md);
+                const lines = astLines(parseFor(md));
+                $('ast-out').innerHTML = lines.join('');
+                $('ast-count').textContent = lines.length;
+                hoodShown.md = md;
+            } catch (err) {
+                $('ast-out').textContent = `Could not parse: ${err}`;
+            }
         }
-        $('html-out').textContent = html;
-        $('html-count').textContent = `${html.length} B`;
+        if (html !== hoodShown.html) {
+            $('html-out').textContent = html;
+            $('html-count').textContent = `${html.length} B`;
+            hoodShown.html = html;
+        }
     }
 
     // ── Compile ────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ export declare class Parser {
     private peekToken;
     private peekNextToken;
     private errors;
+    private noClosingParenthesis;
     constructor(lexer: Lexer, currentToken?: Token, peekToken?: Token, peekNextToken?: Token);
     getErrors(): string[];
     private nextToken;
@@ -21,9 +22,10 @@ export declare class Parser {
     private parseText;
     /**
      * Parses one inline construct inside a container (heading, blockquote,
-     * emphasis, checklist item). Leaves currentToken on the first token it did
-     * not consume. Returns null for tokens with no inline meaning, which are
-     * skipped. Callers stop on their own closing delimiter before calling this.
+     * emphasis). Leaves currentToken on the first token it did
+     * not consume. Tokens with no inline meaning (`]`, `{`, `}`) are kept as
+     * their literal text, as in parseLineInline. Callers stop on their own
+     * closing delimiter before calling this.
      */
     private parseInlineNode;
     /**
@@ -31,6 +33,8 @@ export declare class Parser {
      * `closer`, the end of the line or EOF. Rewinds the lexer.
      */
     private hasClosingMath;
+    private hasClosing;
+    private hasClosingParenthesis;
     private parseBlockquote;
     private parseHorizontalRule;
     private parseLink;
@@ -49,7 +53,9 @@ export declare class Parser {
      * The operand ends where that pattern does, so `x^2+y` is
      * `x<sup>2</sup>+y` and `x^2+y^2` has two scripts; the rest of the text
      * token stays for the caller. A marker right after the operand closes the
-     * paired form: `x^2^`, `H~2~O`.
+     * paired form: `x^2^`, `H~2~O`. A group runs to its `)`, even past the
+     * enclosing container's `closer`: `*e^(i*pi)*`. An unclosed group ends at
+     * the `closer` or the line's end, so `**x^(a** y` closes its bold.
      */
     private parseScriptOperand;
     private readUnbracketedOperand;

@@ -98,6 +98,16 @@ LATIN1_ENTITY_NAMES.split(' ').forEach((name, i) => {
 const WINDOWS_1252_C1 = '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F' +
     '\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178';
 const NUMERIC_REFERENCE = /^&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));$/;
+// <script> and <style> hold code and <title> names the page: none of it is
+// document text, and a '<' inside is not a tag. The opening tag must carry
+// the whole name (<style-guide> is another element).
+const RAW_TEXT_OPENING_TAG = /^<(script|style|title)[\t\n\f\r />]/i;
+// Where each element's content ends: its closing tag, in any letter case
+const RAW_TEXT_END = {
+    script: /<\/script[\t\n\f\r />]/gi,
+    style: /<\/style[\t\n\f\r />]/gi,
+    title: /<\/title[\t\n\f\r />]/gi,
+};
 // Decodes one character reference candidate ('&' through ';'): a name from the
 // table, or a numeric reference (&#N; decimal, &#xN; hex). Code points that
 // cannot be a character (0, surrogates, above U+10FFFF) become U+FFFD.
@@ -135,6 +145,7 @@ export function isAlphaNumeric(ch) {
 }
 export class Lexer {
     constructor(input) {
+        this.unclosedRawText = new Set(); // raw-text tags with no closing tag in the rest of the input
         this.input = input;
         this.position = 0;
         this.readPosition = 0;
@@ -159,6 +170,7 @@ export class Lexer {
     }
     // Returns the next token: a tag, a text run (whitespace and all, entities
     // decoded), or EOF. Tags without a LaTeX mapping lex as TAG_OPEN / TAG_CLOSE.
+    // The content of <script>, <style> and <title> produces no token.
     nextToken() {
         if (this.ch === EOF_CHAR) {
             return newToken(TokenType.EOF, '');
@@ -170,12 +182,39 @@ export class Lexer {
         if (this.peekChar() === '/') {
             this.readChar();
             tok = this.readClosingTag();
+            this.readChar(); // skip '>'
         }
         else {
             tok = this.readOpeningTag();
+            this.readChar(); // skip '>'
+            this.skipRawText(tok.literal);
         }
-        this.readChar(); // skip '>'
         return tok;
+    }
+    // After a <script>, <style> or <title> opening tag, skips the element's
+    // content: everything up to its closing tag. A self-closing tag (XHTML)
+    // has no content. With no closing tag there is no telling where the
+    // content ends, so nothing is skipped and the rest lexes as usual.
+    skipRawText(openingTag) {
+        const match = RAW_TEXT_OPENING_TAG.exec(openingTag);
+        if (match === null || openingTag.endsWith('/>')) {
+            return;
+        }
+        const tag = match[1].toLowerCase();
+        if (this.unclosedRawText.has(tag)) {
+            return;
+        }
+        const end = RAW_TEXT_END[tag];
+        end.lastIndex = this.position;
+        const found = end.exec(this.input);
+        if (found === null) {
+            // No closing tag from here on: don't search again, so that many
+            // unclosed tags still lex in linear time
+            this.unclosedRawText.add(tag);
+            return;
+        }
+        this.readPosition = found.index;
+        this.readChar();
     }
     // A '<' only starts a tag when followed by a letter, '/' or '!' (comments,
     // doctype); otherwise it is literal text, as in "1 < 2".
