@@ -57,12 +57,25 @@ export class HTMLNode {
         return this.children.map(child => child.renderLaTeX()).join("");
     }
 }
-// As renderChildrenLaTeX, for an element whose content starts a paragraph
-function renderFlowChildren(node) {
+// As renderChildrenLaTeX, for an element whose content starts a paragraph, or
+// continues its parent's line when `lineOpen`
+function renderFlowChildren(node, lineOpen = false) {
     if (node.children.length === 0) {
         return escapeLaTeX(node.content);
     }
-    return renderFlow(node.children);
+    return renderFlow(node.children, "", renderFlowChild, lineOpen);
+}
+// A <p> after text in a list item or quote does not start a LaTeX paragraph,
+// so it is told whether its first <br> has a line to end
+function renderFlowChild(node, lineOpen) {
+    return node instanceof ParagraphNode ? renderParagraph(node, lineOpen) : node.renderLaTeX();
+}
+function renderParagraph(node, lineOpen) {
+    const content = renderFlowChildren(node, lineOpen);
+    if (trimSpace(content) === "") {
+        return "";
+    }
+    return "\n" + content + "\n";
 }
 // Root HTML document
 export class DocumentNode extends HTMLNode {
@@ -127,11 +140,7 @@ export class ParagraphNode extends HTMLNode {
         super({ type: TokenType.P, tagName: "p", content, attributes });
     }
     renderLaTeX() {
-        const content = renderFlowChildren(this);
-        if (trimSpace(content) === "") {
-            return "";
-        }
-        return "\n" + content + "\n";
+        return renderParagraph(this, false);
     }
 }
 // Plain text content

@@ -19,19 +19,22 @@ const BLOCK_TYPES = new Set([
  * "There's no line here to end" at a \\ that starts a paragraph: at the start
  * of the content, after a block element, or after a blank line. A <br> later
  * on a line renders as usual.
+ *
+ * `render` is told whether a node that opens with a newline, as a paragraph
+ * does, would still be on an open line. `lineOpen` is that answer for content
+ * that is itself such a node's.
  */
-export function renderFlow(nodes, separator = "", render = node => node.renderLaTeX()) {
+export function renderFlow(nodes, separator = "", render = node => node.renderLaTeX(), lineOpen = false) {
     let result = "";
-    let lineOpen = false;
     for (const node of nodes) {
         // Renderer.render accepts a missing node, so one may be among these
         const type = node != null && "type" in node ? node.type : undefined;
         if (type === TokenType.BR && !lineOpen) {
             continue;
         }
-        const latex = render(node) + separator;
+        const latex = render(node, lineOpen && !endsWithNewlines(result, 1)) + separator;
         result += latex;
-        if (BLOCK_TYPES.has(type) || endsWithBlankLine(result)) {
+        if (BLOCK_TYPES.has(type) || endsWithNewlines(result, 2)) {
             lineOpen = false;
         }
         else if (/[^ \t\n]/.test(latex)) {
@@ -41,12 +44,13 @@ export function renderFlow(nodes, separator = "", render = node => node.renderLa
     }
     return result;
 }
-function endsWithBlankLine(latex) {
+// Whether `latex` ends with `count` newlines, ignoring spaces around them: two make a blank line
+function endsWithNewlines(latex, count) {
     let newlines = 0;
     for (let i = latex.length - 1; i >= 0; i--) {
         if (latex[i] === "\n") {
             newlines++;
-            if (newlines === 2) {
+            if (newlines === count) {
                 return true;
             }
         }

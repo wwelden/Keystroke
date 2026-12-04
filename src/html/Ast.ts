@@ -87,12 +87,27 @@ export class HTMLNode implements Node {
     }
 }
 
-// As renderChildrenLaTeX, for an element whose content starts a paragraph
-function renderFlowChildren(node: HTMLNode): string {
+// As renderChildrenLaTeX, for an element whose content starts a paragraph, or
+// continues its parent's line when `lineOpen`
+function renderFlowChildren(node: HTMLNode, lineOpen: boolean = false): string {
     if (node.children.length === 0) {
         return escapeLaTeX(node.content);
     }
-    return renderFlow(node.children);
+    return renderFlow(node.children, "", renderFlowChild, lineOpen);
+}
+
+// A <p> after text in a list item or quote does not start a LaTeX paragraph,
+// so it is told whether its first <br> has a line to end
+function renderFlowChild(node: Node, lineOpen: boolean): string {
+    return node instanceof ParagraphNode ? renderParagraph(node, lineOpen) : node.renderLaTeX();
+}
+
+function renderParagraph(node: ParagraphNode, lineOpen: boolean): string {
+    const content = renderFlowChildren(node, lineOpen);
+    if (trimSpace(content) === "") {
+        return "";
+    }
+    return "\n" + content + "\n";
 }
 
 // Root HTML document
@@ -167,11 +182,7 @@ export class ParagraphNode extends HTMLNode {
     }
 
     renderLaTeX(): string {
-        const content = renderFlowChildren(this);
-        if (trimSpace(content) === "") {
-            return "";
-        }
-        return "\n" + content + "\n";
+        return renderParagraph(this, false);
     }
 }
 
