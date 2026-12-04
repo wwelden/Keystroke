@@ -9,6 +9,7 @@ export declare class Parser {
     private braceTrailingSpace;
     private failedScanStart;
     private failedScanEnd;
+    private failedScanAtBlankLine;
     constructor(lexer: Lexer);
     private nextToken;
     getErrors(): string[];
@@ -51,11 +52,14 @@ export declare class Parser {
      * between tokens is kept as a single space. curToken must be LBRACE; the
      * closing brace is left as curToken for the caller. Also returns the
      * group's source text (whitespace collapsed) for CommandNode.value.
+     * With `mathIsLiteral`, commands between $ or $$ delimiters stay literal
+     * too, so the math source reaches the page in one piece.
      */
     private parseBraceChildren;
     /**
      * True when peekToken opens an optional argument whose closing ']' is
      * followed by a mandatory '{', as parseCommand expects. Rewinds the lexer.
+     * With `withinParagraph`, the ']' must come before the next blank line.
      */
     private peekIsOptionalBeforeBrace;
     private readBraceContent;

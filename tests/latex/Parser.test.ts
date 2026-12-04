@@ -332,10 +332,10 @@ describe('latex Parser', () => {
         function newRescanningParser(input: string): Parser {
             const p = newParser(input);
             const lookahead = p['peekIsOptionalBeforeBrace'].bind(p);
-            p['peekIsOptionalBeforeBrace'] = () => {
+            p['peekIsOptionalBeforeBrace'] = (withinParagraph?: boolean) => {
                 p['failedScanStart'] = -1;
                 p['failedScanEnd'] = -1;
-                return lookahead();
+                return lookahead(withinParagraph);
             };
             return p;
         }
@@ -417,6 +417,51 @@ describe('latex Parser', () => {
             }
             // The inputs must reach the remembered range, or this proves nothing
             expect(skippedScans).toBeGreaterThan(100);
+        });
+
+        // A \section[short title] scan stops at a blank line; the scan for a
+        // nested \textit[ does not, so it must not reuse that failure (#122).
+        it('gives the same parse as rescanning when section short titles share the input', () => {
+            const pieces = [
+                R`\section[`, R`\subsection*[`, R`\section{`, R`\textbf{`, R`\textit[`, R`\texttt[`, R`\href{u}{`,
+                '[', ']', '{', '}', ']{', '] {', 'a', ' ', '\n', '\n\n', '\n \n', '$', R`\\`, '%c\n', R`\item`,
+            ];
+            let seed = 122;
+            const next = (n: number): number => {
+                seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+                return (seed >>> 16) % n;
+            };
+
+            let skippedScans = 0;
+            let shortTitles = 0;
+            for (let i = 0; i < 4000; i++) {
+                let input = '';
+                for (let j = next(16); j >= 0; j--) {
+                    input += pieces[next(pieces.length)];
+                }
+
+                let expected = '';
+                const rescanCalls = countLexerCalls(() => {
+                    expected = parseToJson(newRescanningParser(input));
+                });
+                let actual = '';
+                const calls = countLexerCalls(() => {
+                    actual = parseToJson(newParser(input));
+                });
+
+                if (actual !== expected) {
+                    throw new Error(`parse differs for ${JSON.stringify(input)}`);
+                }
+                if (calls < rescanCalls) {
+                    skippedScans++;
+                }
+                if (/section\*?\[/.test(input) && !actual.includes('got LBRACKET')) {
+                    shortTitles++;
+                }
+            }
+            // The inputs must reach the remembered range and include short titles that parse
+            expect(skippedScans).toBeGreaterThan(100);
+            expect(shortTitles).toBeGreaterThan(100);
         });
     });
 });

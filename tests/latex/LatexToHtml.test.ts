@@ -456,6 +456,7 @@ describe('LaTeX section titles (#122)', () => {
         [String.raw`\section[Short]{Long}`, '<h1>Long</h1>'],
         [String.raw`\subsection*[Short]{Long} after`, '<h2>Long</h2>\nafter'],
         [String.raw`\section [Short] {Long}`, '<h1>Long</h1>'],
+        ['\\section[Short\ntitle]{Long}', '<h1>Long</h1>'],
         [String.raw`\section[A short $x$ one]{The \textit{long} one}`, '<h1>The <em>long</em> one</h1>'],
     ])('%s shows the long title and drops the short one', (input, expected) => {
         expect(body(input)).toEqual([expected, []]);
@@ -466,6 +467,11 @@ describe('LaTeX section titles (#122)', () => {
         [String.raw`\subsection{\textit{a \textbf{b}} \texttt{c}}`, '<h2><em>a <strong>b</strong></em> <code>c</code></h2>'],
         [String.raw`\section{\href{https://example.com}{link}}`, '<h1><a href="https://example.com">link</a></h1>'],
         [String.raw`\section{a\textbf{ b }c}`, '<h1>a <strong>b</strong> c</h1>'],
+        [String.raw`\section{\$5 \textbf{off}}`, '<h1>$5 <strong>off</strong></h1>'],
+        [
+            String.raw`\section{\textbf{Law}: $\textbf{F}$ and $$\textit{x}$$ \textit{ok}}`,
+            String.raw`<h1><strong>Law</strong>: $\textbf{F}$ and $$\textit{x}$$ <em>ok</em></h1>`,
+        ],
     ])('%s renders the commands in its title', (input, expected) => {
         expect(body(input)).toEqual([expected, []]);
     });
@@ -486,6 +492,21 @@ describe('LaTeX section titles (#122)', () => {
         // An optional argument that no {title} follows is still not a short title
         [String.raw`\section[Short] text`, '<h1></h1>\n[Short] text', ['expected next token to be LBRACE, got LBRACKET instead']],
         ['\\section[unclosed\n\nrest', '<h1></h1>\n<p>[unclosed</p>\n<p>rest</p>', ['expected next token to be LBRACE, got LBRACKET instead']],
+        // An unclosed "[" does not reach a later "]{" in another paragraph
+        [
+            '\\section[Intro\n\nSome prose.\n\nAs in \\cite[p. 5]{knuth}, it works.',
+            '<h1></h1>\n<p>[Intro</p>\n<p>Some prose.</p>\n<p>As in \\cite[p. 5]{knuth}, it works.</p>',
+            ['expected next token to be LBRACE, got LBRACKET instead'],
+        ],
+        // ...and the scan that stopped at the blank line does not hide \textit[o p]{c} from \textbf
+        [
+            '\\section[a \\textbf{b \\textit[o\n\np]{c}}',
+            '<h1></h1>\n[a <strong>b <em>c</em></strong>',
+            ['expected next token to be LBRACE, got LBRACKET instead'],
+        ],
+        // Math stays whole for MathJax, even around formatting commands
+        [String.raw`\section{Force $\textbf{F} = m\textbf{a}$}`, String.raw`<h1>Force $\textbf{F} = m\textbf{a}$</h1>`, []],
+        [String.raw`\section{a $x \textbf{b}}`, String.raw`<h1>a $x \textbf{b}</h1>`, []],
     ])('%s renders as it did before', (input, expected, errors) => {
         expect(body(input)).toEqual([expected, errors]);
     });
@@ -514,6 +535,7 @@ describe('LaTeX section titles (#122)', () => {
         expect(title(String.raw`\section{The \textbf{bold} title}`)).toBe(String.raw`The \textbf{bold} title`);
         expect(title(String.raw`\section[Short]{Long}`)).toBe('Long');
         expect(title(String.raw`\section{ Up 5\% }`)).toBe('Up 5%');
+        expect(title(String.raw`\section{5\% of \textbf{ 50\% }}`)).toBe(String.raw`5\% of \textbf{50\%}`);
     });
 
     it('renders a plain title from SectionNode.title, so an edited title still shows', () => {
@@ -523,6 +545,15 @@ describe('LaTeX section titles (#122)', () => {
         expect(section.children).toEqual([]);
         section.title = '1. <Intro>';
         expect(converter.renderAST(doc)).toContain('<h1>1. &lt;Intro&gt;</h1>');
+    });
+
+    it('renders an edited title instead of the children parsed from the old one', () => {
+        const converter = new Converter();
+        const doc = converter.convertToAST(String.raw`\section{The \textbf{bold} one}`);
+        const section = doc.children[0] as SectionNode;
+        expect(converter.renderAST(doc)).toContain('<h1>The <strong>bold</strong> one</h1>');
+        section.title = '1. <New>';
+        expect(converter.renderAST(doc)).toContain('<h1>1. &lt;New&gt;</h1>');
     });
 
     it('passes the render context to title children', () => {
