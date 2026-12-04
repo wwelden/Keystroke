@@ -318,7 +318,8 @@ function parseInteger(value: string | undefined): number | undefined {
 function enumerateCounters(list: ListNode): string[] {
     const level = ENUMERATE_LEVELS[enumerateDepth];
     if (level === undefined) {
-        return [];
+        // LaTeX has no enumerate this deep, so there is no counter to set
+        return list.children.map(() => "");
     }
 
     const items = list.children.filter((child): child is ListItemNode => child instanceof ListItemNode);

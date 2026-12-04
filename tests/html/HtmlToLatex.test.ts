@@ -99,8 +99,10 @@ describe('htmlToLatex', () => {
     expect(counters).toEqual(
       ['enumi', 'enumii', 'enumiii', 'enumiv'].map(counter => '\\setcounter{' + counter + '}{1}'),
     );
-    // LaTeX has no fifth level to set
-    expect(htmlToLatexBodyOnly('<ol><li>' + levels + '</li></ol>')).not.toContain('{enumv}');
+    // LaTeX has no fifth level to set, so a list that deep is left as it was
+    const fifth = (list: string) => htmlToLatexBodyOnly('<ol><li><ol><li><ol><li><ol><li>' + list + '</li></ol></li></ol></li></ol></li></ol>');
+    expect(fifth('<ol start="2"><li>e</li><li value="9">f</li></ol>')).toBe(fifth('<ol><li>e</li><li>f</li></ol>'));
+    expect(fifth('<ol><li>e</li><li>f</li></ol>')).toContain('\\begin{enumerate}\n\\item e\n\\item f\n\\end{enumerate}');
     // An unordered list is not an enumerate level
     expect(htmlToLatexBodyOnly('<ul><li><ol start="3"><li>b</li></ol></li></ul>')).toContain('\\setcounter{enumi}{2}');
     expect(htmlToLatexBodyOnly('<ol><li><ul><li><ol start="3"><li>b</li></ol></li></ul></li></ol>'))
