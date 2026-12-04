@@ -70,6 +70,8 @@ export class Parser {
     // from its '[' up to the token that stopped it.
     private failedScanStart = -1;
     private failedScanEnd = -1;
+    // That scan stopped at a blank line, which only stops a withinParagraph scan.
+    private failedScanAtBlankLine = false;
 
     constructor(lexer: Lexer) {
         this.lexer = lexer;
@@ -202,18 +204,33 @@ export class Parser {
     }
 
     private parseSection(level: number): Node {
-        let title = '';
         // \section*{...} is the unnumbered form; the star is not part of the title.
         if (this.peekTokenIs(TokenType.TEXT) && this.peekToken.literal === '*') {
             this.nextToken();
         }
-        if (this.expectPeek(TokenType.LBRACE)) {
-            title = this.readBraceContent();
+        // \section[Short]{Long}: the short title is for the table of contents
+        // and running heads, so the heading shows only the long one.
+        if (this.peekIsOptionalBeforeBrace(true)) {
+            this.nextToken();
+            this.readBracketContent();
         }
-        return new SectionNode(level, title);
+        let value = '';
+        let children: Node[] = [];
+        if (this.expectPeek(TokenType.LBRACE)) {
+            ({ value, children } = this.parseBraceChildren(true));
+        }
+        // A plain title is its display text and renders from `title`, as it
+        // always has. Only a title with formatting commands gets children; its
+        // `title` keeps the source text, as CommandNode.value does.
+        if (!children.some((child) => child instanceof CommandNode)) {
+            return new SectionNode(level, children.join(''));
+        }
+        const section = new SectionNode(level, value);
+        section.children = children;
+        return section;
     }
 
-    private parseCommand(): Node {
+    private parseCommand(mathIsLiteral = false): Node {
         const commandType = this.curToken.type;
         const command = this.curToken.literal;
 
@@ -233,7 +250,7 @@ export class Parser {
             if (commandType === TokenType.TEXTTT) {
                 value = this.readBraceContent();
             } else {
-                ({ value, children } = this.parseBraceChildren());
+                ({ value, children } = this.parseBraceChildren(mathIsLiteral));
             }
         }
 
@@ -404,7 +421,7 @@ export class Parser {
         return item;
     }
 
-    private parseHref(): Node {
+    private parseHref(mathIsLiteral = false): Node {
         let url = '';
         let text = '';
 
@@ -413,7 +430,7 @@ export class Parser {
         }
         let children: Node[] = [];
         if (this.expectPeek(TokenType.LBRACE)) {
-            ({ value: text, children } = this.parseBraceChildren());
+            ({ value: text, children } = this.parseBraceChildren(mathIsLiteral));
         }
 
         const node = new CommandNode(TokenType.HREF, 'href', text, url);
@@ -476,8 +493,11 @@ export class Parser {
      * between tokens is kept as a single space. curToken must be LBRACE; the
      * closing brace is left as curToken for the caller. Also returns the
      * group's source text (whitespace collapsed) for CommandNode.value.
+     * With `mathIsLiteral`, commands between $ or $$ delimiters stay literal
+     * too, here and in nested commands, so the math source reaches the page
+     * in one piece.
      */
-    private parseBraceChildren(): { value: string; children: Node[] } {
+    private parseBraceChildren(mathIsLiteral = false): { value: string; children: Node[] } {
         const children: Node[] = [];
         if (this.curToken.type !== TokenType.LBRACE) {
             return { value: '', children };
@@ -494,12 +514,22 @@ export class Parser {
         const leadingSpace = this.curToken.spaceBefore && !this.curTokenIs(TokenType.RBRACE);
         let trailingSpace = false;
         let spaceAfterCommand = false;
+        // The delimiter that closes the math being read, as in parseMath
+        let mathEnd: TokenType | null = null;
 
         while (!this.curTokenIs(TokenType.EOF)) {
             const tok = this.curToken;
             if (tok.type === TokenType.RBRACE && braceCount === 1) {
                 trailingSpace = tok.spaceBefore;
                 break;
+            }
+            const inMath = mathEnd !== null;
+            if (mathIsLiteral && (tok.type === TokenType.MATH_INLINE || tok.type === TokenType.MATH_DISPLAY)) {
+                if (mathEnd === null) {
+                    mathEnd = tok.type;
+                } else if (tok.type === mathEnd) {
+                    mathEnd = null;
+                }
             }
 
             if (prev !== null && tok.position > prev.position + prev.literal.length) {
@@ -514,10 +544,10 @@ export class Parser {
             spaceAfterCommand = false;
 
             // Check membership first: the optional-argument lookahead scans ahead
-            const isNestedCommand = NESTED_COMMANDS.has(tok.type) && (this.peekTokenIs(TokenType.LBRACE) ||
+            const isNestedCommand = !inMath && NESTED_COMMANDS.has(tok.type) && (this.peekTokenIs(TokenType.LBRACE) ||
                 (tok.type !== TokenType.HREF && this.peekIsOptionalBeforeBrace()));
             if (isNestedCommand) {
-                const node = (tok.type === TokenType.HREF ? this.parseHref() : this.parseCommand()) as CommandNode;
+                const node = (tok.type === TokenType.HREF ? this.parseHref(mathIsLiteral) : this.parseCommand(mathIsLiteral)) as CommandNode;
                 // \textit{ b } spaces itself from its siblings, as appendElement does at top level
                 if (this.braceLeadingSpace && (text !== '' || children.length > 0) && !text.endsWith(' ')) {
                     text += ' ';
@@ -557,28 +587,37 @@ export class Parser {
     /**
      * True when peekToken opens an optional argument whose closing ']' is
      * followed by a mandatory '{', as parseCommand expects. Rewinds the lexer.
+     * With `withinParagraph`, the ']' must come before the next blank line.
      */
-    private peekIsOptionalBeforeBrace(): boolean {
+    private peekIsOptionalBeforeBrace(withinParagraph = false): boolean {
         if (!this.peekTokenIs(TokenType.LBRACKET)) {
             return false;
         }
         // A '[' inside the last failed scan runs into the same stopping token,
         // so it fails the same way. Scanning again from each one made a run
-        // of unclosed brackets quadratic (#121).
+        // of unclosed brackets quadratic (#121). A scan that goes past blank
+        // lines can't reuse one that stopped at a blank line.
         const start = this.peekToken.position;
-        if (start >= this.failedScanStart && start < this.failedScanEnd) {
+        if (start >= this.failedScanStart && start < this.failedScanEnd && (withinParagraph || !this.failedScanAtBlankLine)) {
             return false;
         }
         const state = this.lexer.saveState();
         let tok = this.lexer.nextToken();
+        let atBlankLine = false;
         while (tok.type !== TokenType.RBRACKET && tok.type !== TokenType.RBRACE && tok.type !== TokenType.EOF) {
-            tok = this.lexer.nextToken();
+            const next = this.lexer.nextToken();
+            atBlankLine = withinParagraph && tok.type === TokenType.NEWLINE && next.type === TokenType.NEWLINE;
+            tok = next;
+            if (atBlankLine) {
+                break;
+            }
         }
-        const result = tok.type === TokenType.RBRACKET && this.lexer.nextToken().type === TokenType.LBRACE;
+        const result = !atBlankLine && tok.type === TokenType.RBRACKET && this.lexer.nextToken().type === TokenType.LBRACE;
         this.lexer.restoreState(state);
         if (!result) {
             this.failedScanStart = start;
             this.failedScanEnd = tok.position;
+            this.failedScanAtBlankLine = atBlankLine;
         }
         return result;
     }
