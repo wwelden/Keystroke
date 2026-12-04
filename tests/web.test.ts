@@ -76,6 +76,10 @@ describe('playground drawer (#136)', () => {
         expect(page.ast.innerHTML).toContain('move');
         expect(page.ast.innerHTML).not.toContain('Title');
         expect(page.html.textContent).toBe(Keystroke.compile('**bold** move'));
+        // The counts in the pane headings follow.
+        expect(page.el('tokens-count').textContent).toBe('5');
+        expect(page.el('ast-count').textContent).toBe('4');  // DOCUMENT, BOLD and two TEXT
+        expect(page.el('html-count').textContent).toBe(`${Keystroke.compile('**bold** move').length} B`);
     });
 
     test('an edit made while the drawer is closed shows on the next open', () => {

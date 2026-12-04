@@ -144,6 +144,8 @@ export function loadPlayground(options: {
         /** Set `failOn` to change which text the parser throws on; undefined stops it failing. */
         parser,
         saveState: byId('save-state'),
+        /** Any element of the page, by id. */
+        el: byId,
         /** The "Under the hood" drawer's three panes. */
         tokens: byId('tokens-out'),
         ast: byId('ast-out'),
