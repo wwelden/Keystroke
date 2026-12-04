@@ -5,7 +5,8 @@ export declare function defaultOutputDir(cwd?: string): string;
 export declare function resolveInputPath(arg: string, cwd?: string): string;
 /**
  * Compiles a Markdown file to `<outputDir>/<name>.html` and returns the output path.
- * Throws instead of overwriting the input file (e.g. `keystroke page.html .`).
+ * Throws instead of overwriting the input file (e.g. `keystroke page.html .`,
+ * or an output that is a link to the input).
  */
 export declare function compileFile(inputPath: string, outputDir?: string): string;
 /**
