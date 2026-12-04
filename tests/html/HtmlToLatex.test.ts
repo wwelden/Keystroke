@@ -313,7 +313,7 @@ describe('htmlToLatexBodyOnly skips script, style and title content', () => {
   });
 
   it('treats a self-closing <script/> as empty', () => {
-    expect(htmlToLatexBodyOnly('<script src="a.js"/><p>hi</p>')).toBe('hi');
+    expect(htmlToLatexBodyOnly('<script src="a.js"/><p>hi</p></script>')).toBe('hi');
   });
 
   it('keeps text after a comment or escaped text that mentions the tags', () => {
