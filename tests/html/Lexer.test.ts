@@ -133,6 +133,8 @@ describe('html Lexer', () => {
       ['<p-x>', TokenType.TAG_OPEN],
       ['<i:con>', TokenType.TAG_OPEN],
       ['<u.x>', TokenType.TAG_OPEN],
+      ['<a-widget', TokenType.TAG_OPEN],
+      ['</b-btn', TokenType.TAG_CLOSE],
     ])('lexes %s as a tag with no LaTeX mapping (#130)', (input, type) => {
       const l = new Lexer(input);
       expect(l.nextToken()).toMatchObject({ type, literal: input });
