@@ -555,6 +555,9 @@ it('loads the committed browser bundle and compiles Markdown without a module lo
     const markdown = '# Hello\n***world*** and ![photo](a.png)';
     expect(window.Keystroke.analyze("**open").diagnostics[0].range.end.offset).toBe(2);
     expect(window.Keystroke.outline(window.Keystroke.parse(markdown))[0].target).toBe('hello');
+    expect(window.Keystroke.profileAnalysis(markdown, () => 0)).toEqual({
+        ...window.Keystroke.analyze(markdown), lexerMs: 0,
+    });
     expect(window.Keystroke.compile(markdown)).toBe(compile(markdown));
 });
 
@@ -590,5 +593,43 @@ describe('live Markdown warnings', () => {
         page.moveCaret(1);
         jump();
         expect(page.editor.selectionStart).toBe(1);
+    });
+});
+
+describe('playground compiler timings', () => {
+    test('closed runs avoid token clocks and opening uses the cached result', () => {
+        const now = jest.fn().mockReturnValueOnce(5).mockReturnValueOnce(8).mockReturnValueOnce(10);
+        const page = loadPlayground({ draft: 'hello', now });
+        page.toggleHood();
+        expect(page.el('hood-ms').textContent).toBe('Lex + parse 3.00 ms · Render 2.00 ms · Total 5.00 ms · Edit to split lex and parse');
+        expect(now).toHaveBeenCalledTimes(3);
+        expect(page.parser.analyses).toBe(1);
+    });
+
+    test('subtracts lazy lexer calls from analysis and excludes UI work', () => {
+        let tick = 0;
+        const page = loadPlayground({ draft: 'initial', now: () => tick++ });
+        page.toggleHood();
+        page.type('');
+        // Lexer construction and three lookahead tokens take one tick each.
+        expect(page.el('hood-ms').textContent).toBe('Lex 4.00 ms · Parse 5.00 ms · Render 1.00 ms · Total 10.00 ms');
+        expect(page.parser.analyses).toBe(2);
+        page.type('a b');
+        expect(page.el('hood-ms').textContent).toBe('Lex 7.00 ms · Parse 8.00 ms · Render 1.00 ms · Total 16.00 ms');
+        expect(page.el('stats').textContent).toContain('compiled in 16.00 ms');
+        page.closeHood();
+        const before = tick;
+        page.type('closed again');
+        expect(tick - before).toBe(3);
+    });
+
+    test('failed analysis replaces old measurements and the next edit recovers', () => {
+        const page = loadPlayground({ draft: 'initial', failParseOf: 'bad' });
+        page.toggleHood();
+        page.type('bad');
+        expect(page.el('hood-ms').textContent).toBe('compile error');
+        page.type('**unfinished');
+        expect(page.el('hood-ms').textContent).toContain('Total 0.00 ms');
+        expect(page.el('diagnostics').textContent).toContain('Unmatched');
     });
 });

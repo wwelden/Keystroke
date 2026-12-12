@@ -510,27 +510,45 @@ $e^(i*pi) + 1 = 0$
     });
 
     // ── Compile ────────────────────────────────────────────────────
+    const now = () => performance.now();
+    const duration = ms => `${ms.toFixed(2)} ms`;
+
+    function stageTimes(analysis, lex, render, total) {
+        // A closed-drawer compile has no per-token clock reads. Never
+        // recompile the cached draft just to fill in a missing measurement.
+        const stages = lex === undefined
+            ? `Lex + parse ${duration(analysis)}`
+            : `Lex ${duration(lex)} · Parse ${duration(Math.max(0, analysis - lex))}`;
+        const hint = lex === undefined ? ' · Edit to split lex and parse' : '';
+        return `${stages} · Render ${duration(render)} · Total ${duration(total)}${hint}`;
+    }
+
     function update() {
         const md = editor.value;
         renderHighlight();
-        const t0 = performance.now();
+        const detailed = isOpen('hood');
+        let parsed;
+        const t0 = now();
         let html;
         let failed = false;
         // The preview, warnings and drawer share one analysis.
         lastParse = { md, ast: null, diagnostics: [], error: null };
         try {
             try {
-                lastParse = { md, ...Keystroke.analyze(md), error: null };
+                const result = detailed ? Keystroke.profileAnalysis(md, now) : Keystroke.analyze(md);
+                lastParse = { md, ...result, error: null };
             } catch (err) {
                 lastParse.error = err;
                 throw err;
             }
+            parsed = now();
             html = Keystroke.render(lastParse.ast);
         } catch (err) {
             failed = true;
             html = `<p class="compile-error">Compile error: ${escapeHtml(String(err))}</p>`;
         }
-        const ms = performance.now() - t0;
+        const finished = now();
+        const ms = finished - t0;
         proofHtml = html;
 
         // Save first, so a failure further down can never lose an edit.
@@ -545,7 +563,8 @@ $e^(i*pi) + 1 = 0$
         const detail = failed ? 'compile error'
             : `${words ? `${Math.max(1, Math.round(words / 230))} min read · ` : ''}compiled in ${ms.toFixed(2)} ms`;
         stats.innerHTML = `${words} word${words === 1 ? '' : 's'}<span class="extra"> · ${detail}</span>`;
-        $('hood-ms').textContent = failed ? 'compile error' : `${ms.toFixed(2)} ms`;
+        $('hood-ms').textContent = failed ? 'compile error'
+            : stageTimes(parsed - t0, lastParse.lexerMs, finished - parsed, ms);
         if (body.classList.contains('hood-open')) renderHood(md, html);
     }
 

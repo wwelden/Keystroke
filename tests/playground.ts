@@ -107,6 +107,7 @@ export function loadPlayground(options: {
     blocked?: boolean;
     /** Text the parser throws on, standing in for a compiler bug. */
     failParseOf?: string;
+    now?: () => number;
 } = {}) {
     const storage = new FakeStorage();
     if (options.draft !== undefined) storage.setItem(DRAFT_KEY, options.draft);
@@ -128,13 +129,18 @@ export function loadPlayground(options: {
         if (md === parser.failOn) throw new Error('parser bug');
         return Keystroke.analyze(md);
     };
+    const profileAnalysis = (md: string, now: () => number) => {
+        parser.analyses++;
+        if (md === parser.failOn) throw new Error('parser bug');
+        return Keystroke.profileAnalysis(md, now);
+    };
     const parse = (md: string) => {
         if (md === parser.failOn) throw new Error('parser bug');
         return Keystroke.parse(md);
     };
 
     vm.runInNewContext(readFileSync(APP_JS, 'utf8'), {
-        Keystroke: { ...Keystroke, parse, analyze },
+        Keystroke: { ...Keystroke, parse, analyze, profileAnalysis },
         localStorage: storage,
         document: {
             documentElement: new FakeElement(),
@@ -147,7 +153,7 @@ export function loadPlayground(options: {
             execCommand: () => false,
         },
         NodeFilter: { SHOW_TEXT: 4 },
-        performance: { now: () => 0 },
+        performance: { now: options.now ?? (() => 0) },
         requestAnimationFrame: (callback: () => void) => { frame = callback; return 1; },
         cancelAnimationFrame: () => { frame = null; },
         matchMedia: () => media,
