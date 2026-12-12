@@ -240,20 +240,50 @@ $e^(i*pi) + 1 = 0$
     preview.srcdoc = `<!DOCTYPE html><html><head><style id="vars"></style><style>${PREVIEW_CSS}</style></head><body></body></html>`;
 
     // ── Under the hood ─────────────────────────────────────────────
-    // One entry per node shown, so the pane has one line per node and the count
-    // is the number of entries. A value that spans lines (a code block) is
-    // shown on its node's line: each of its lines trimmed, blank ones dropped,
-    // and the rest joined with a space.
-    function astLines(node, depth = 0, lines = []) {
-        const value = String(node.text || node.value || '')
-            .split(/[\n\r\u2028\u2029]/).map(line => line.trim()).filter(Boolean).join(' ');
-        lines.push(`${'  '.repeat(depth)}<b>${escapeHtml(node.type)}</b>${value ? ' ' + escapeHtml(value.slice(0, 48)) : ''}\n`);
-        for (const child of node.children || []) {
-            if (child.type === 'SPACE' || child.type === 'NEWLINE') continue;
-            astLines(child, depth + 1, lines);
+    // Flat rows keep the DOM shallow even for deeply nested lists. The
+    // count includes collapsed descendants, excluding spaces and newlines.
+    function astLines(root) {
+        const lines = [];
+        const pending = [{ node: root, depth: 0 }];
+        while (pending.length) {
+            const { node, depth } = pending.pop();
+            const children = (node.children || []).filter(child =>
+                child.type !== 'SPACE' && child.type !== 'NEWLINE');
+            if (node.footnotes) children.push(...node.footnotes);
+            for (let i = children.length - 1; i >= 0; i--) {
+                pending.push({ node: children[i], depth: depth + 1 });
+            }
+            const raw = String(node.text || node.value || '');
+            const value = raw.split(/[\n\r\u2028\u2029]/).map(line => line.trim())
+                .filter(Boolean).join(' ').slice(0, 48);
+            const preview = value ? ' ' + escapeHtml(value) : '';
+            const title = raw !== value ? ` title="${escapeHtml(raw)}"` : '';
+            const count = children.length;
+            const tag = count ? 'button' : 'div';
+            const label = `${node.type} ${value}, ${count} ${count === 1 ? 'child' : 'children'}`;
+            const toggle = count ? ` type="button" aria-expanded="true" aria-label="${escapeHtml(label)}" data-count="${count}"` : '';
+            const indent = Math.min(depth, 12);
+            lines.push(`<${tag} class="ast-row" data-depth="${depth}" style="--depth:${indent}"${toggle}${title}>` +
+                `${'  '.repeat(indent)}<b>${escapeHtml(node.type)}</b>${preview}\n</${tag}>`);
         }
         return lines;
     }
+
+    $('ast-out').addEventListener('click', event => {
+        const button = event.target.closest('button.ast-row');
+        if (!button) return;
+        const expand = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(expand));
+        const depth = Number(button.dataset.depth);
+        let collapsedAt = Infinity;
+        for (let row = button.nextElementSibling; row; row = row.nextElementSibling) {
+            const level = Number(row.dataset.depth);
+            if (level <= depth) break;
+            // Reopening an ancestor preserves branches the reader closed.
+            row.hidden = !expand || level > collapsedAt;
+            if (!row.hidden) collapsedAt = row.getAttribute('aria-expanded') === 'false' ? level : Infinity;
+        }
+    });
 
     // Long streams are shown a page at a time so typing stays responsive.
     // When tokens are hidden the panel says so and offers to show the rest.

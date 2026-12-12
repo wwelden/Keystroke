@@ -373,6 +373,46 @@ body.hood-open .hood { transform: none; visibility: visible; transition-delay: 0
 }
 .code b { color: var(--hood-accent); font-weight: 500; }
 
+#ast-out { white-space: normal; }
+.ast-row {
+    display: block;
+    width: 100%;
+    padding: 2px 5px 2px calc(19px + var(--depth) * 13px);
+    position: relative;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.ast-row[hidden] { display: none; }
+button.ast-row { cursor: pointer; }
+button.ast-row:hover, button.ast-row:focus-visible { background: var(--hood-line); }
+button.ast-row:focus-visible { outline: 2px solid var(--hood-accent); outline-offset: -2px; }
+button.ast-row::before {
+    content: '';
+    position: absolute;
+    left: calc(5px + var(--depth) * 13px);
+    top: 8px;
+    width: 5px;
+    height: 5px;
+    border: solid var(--hood-mut);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(-45deg);
+}
+button.ast-row[aria-expanded="true"]::before { transform: rotate(45deg); }
+button.ast-row::after {
+    content: attr(data-count);
+    margin-left: 7px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--hood-line);
+    color: var(--hood-fg);
+    font-size: 10px;
+}
+
 /* ── Syntax cheat sheet ───────────────────────────────────── */
 
 .cheat {
