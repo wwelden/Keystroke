@@ -746,6 +746,10 @@ export class Parser {
         const start = this.currentToken;
         this.references.collect(this.lexer);
         const documentNode = new DocumentNode();
+        if (start.type === TokenType.FRONT_MATTER && start.range) {
+            documentNode.frontMatter = { raw: start.literal, range: start.range };
+            this.nextToken();
+        }
         const levels: ListLevel[] = [];
 
         while (this.currentToken.type !== TokenType.EOF) {
