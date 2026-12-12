@@ -3,6 +3,11 @@ name: Unit tests
 on:
   push:
   pull_request:
+  workflow_call:
+    inputs:
+      package-name:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -61,6 +66,26 @@ jobs:
 
       - name: Run Jest with coverage
         run: bun run coverage
+
+      - name: Test release planning and dry-run the packed package
+        if: ${{ !inputs.package-name }}
+        run: bun run release:check
+
+      - name: Verify the release tarball
+        if: inputs.package-name
+        env:
+          NPM_PACKAGE: ${{ inputs.package-name }}
+        run: |
+          node --test scripts/release.test.mjs
+          node scripts/package-smoke.mjs --keep
+
+      - name: Save the verified release tarball
+        if: inputs.package-name
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: npm-release
+          path: release.tgz
+          if-no-files-found: error
 
       - name: Summarize coverage
         if: always() && hashFiles('coverage/coverage-summary.json') != ''

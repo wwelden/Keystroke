@@ -46,7 +46,9 @@
     "benchmark": "node scripts/benchmark.mjs",
     "commonmark": "node scripts/commonmark.mjs",
     "coverage": "jest --ci --runInBand --coverage --coverageReporters=text-summary --coverageReporters=json-summary --coverageReporters=html",
-    "build:docs": "typedoc --options typedoc.json"
+    "build:docs": "typedoc --options typedoc.json",
+    "release:plan": "node scripts/release.mjs",
+    "release:check": "node --test scripts/release.test.mjs && node scripts/package-smoke.mjs"
   },
   "repository": {
     "type": "git",
