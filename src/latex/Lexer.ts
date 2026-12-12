@@ -19,13 +19,15 @@ const TEXT_SYMBOLS: ReadonlyMap<string, string> = new Map([
     ['textasciitilde', '~'],
 ]);
 
+const IMPORT_SYMBOLS = new Map([['textless', '<'], ['textgreater', '>'], ['textbar', '|']]);
+
 export class Lexer {
     private input: string;
     private position: number;     // current position in input (points to current char)
     private readPosition: number; // current reading position in input (after current char)
     private ch: string;           // current char under examination ('\0' at EOF)
 
-    constructor(input: string) {
+    constructor(input: string, readonly target: 'html' | 'markdown' = 'html') {
         // '\0' marks end of input below, so a NUL in the source would end the
         // scan early. Read it as U+FFFD, as the Markdown lexer does.
         this.input = input.includes('\0') ? input.replace(/\0/g, '\uFFFD') : input;
@@ -70,6 +72,13 @@ export class Lexer {
 
     nextToken(): Token {
         const spaceBefore = this.skipWhitespace();
+        // TeX comments consume the newline and indentation on the next line.
+        // Keep only the whitespace that preceded the first comment.
+        while (this.target === 'markdown' && this.ch === '%') {
+            this.readComment();
+            if (this.chIs('\n')) this.readChar();
+            this.skipWhitespace();
+        }
         const position = this.position;
         const tok = this.readToken();
         tok.position = position;
@@ -175,13 +184,22 @@ export class Lexer {
             return newTokenWithValue(TokenType.TEXT, '\\' + ch, ch);
         }
 
+        // Markdown export uses paired delimiters. Only openers start math.
+        if (this.target === 'markdown' && '()[]'.includes(this.ch)) {
+            const type = this.ch === '(' ? TokenType.MATH_INLINE :
+                this.ch === '[' ? TokenType.MATH_DISPLAY : TokenType.TEXT;
+            this.readChar();
+            return newToken(type, this.input.slice(position, this.position));
+        }
+
         const commandName = this.readIdentifier();
 
         // A symbol command is literal text too. As a control word it takes
         // the spaces after it ("a\textbackslash b" is "a\b"); an empty group
         // ends it and keeps them ("\textbackslash{} b" is "\ b"). Both are
         // part of the literal, so the next token starts where this one ends.
-        const symbol = TEXT_SYMBOLS.get(commandName);
+        const symbol = TEXT_SYMBOLS.get(commandName) ??
+            (this.target === 'markdown' ? IMPORT_SYMBOLS.get(commandName) : undefined);
         if (symbol !== undefined) {
             this.skipWhitespace();
             if (this.chIs('{') && this.peekChar() === '}') {
