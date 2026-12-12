@@ -557,3 +557,38 @@ it('loads the committed browser bundle and compiles Markdown without a module lo
     expect(window.Keystroke.outline(window.Keystroke.parse(markdown))[0].target).toBe('hello');
     expect(window.Keystroke.compile(markdown)).toBe(compile(markdown));
 });
+
+describe('live Markdown warnings', () => {
+    test('shares one analysis with preview and drawer and clears corrections', () => {
+        const page = loadPlayground({ draft: 'clean' });
+        const list = page.el('diagnostics');
+        expect(list.hidden).toBe(true);
+        page.toggleHood();
+        page.type('😀 **unfinished\n~~open');
+        expect(page.parser.analyses).toBe(2);
+        expect(list.hidden).toBe(false);
+        expect(list.textContent).toContain('Line 1, column 4');
+        expect(list.textContent).toContain('Line 2, column 1');
+        expect(list.innerHTML.match(/<b>warning<\/b>/g)).toHaveLength(2);
+        expect(page.html.textContent).toContain('**unfinished');
+        expect(page.el('diagnostic-status').textContent).toBe('2 Markdown warnings');
+        page.type('😀 **finished**\n~~closed~~');
+        expect(list.hidden).toBe(true);
+        expect(list.innerHTML).toBe('');
+        expect(page.el('diagnostic-status').textContent).toBe('');
+        expect(page.html.textContent).toContain('<b>finished</b>');
+    });
+
+    test('jumps to the selected warning and ignores stale buttons while typing', () => {
+        const page = loadPlayground({ draft: '**first\n😀 ~~second' });
+        const jump = () => page.el('diagnostics').dispatch('click', {
+            target: { closest: () => ({ dataset: { diagnostic: '1' } }) },
+        });
+        jump();
+        expect(page.editor.value.slice(page.editor.selectionStart, page.editor.selectionEnd)).toBe('~~');
+        page.typeWithoutFrame('new');
+        page.moveCaret(1);
+        jump();
+        expect(page.editor.selectionStart).toBe(1);
+    });
+});

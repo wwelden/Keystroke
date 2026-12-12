@@ -54,6 +54,8 @@
     <main class="desk">
         <section class="sheet manuscript" id="manuscript" aria-labelledby="manuscript-label">
             <div class="label"><span id="manuscript-label">Manuscript</span><em id="source-name">your draft</em></div>
+            <div id="diagnostics" aria-label="Markdown diagnostics" role="group" hidden></div>
+            <span id="diagnostic-status" role="status" class="diagnostic-status"></span>
             <div class="editor">
                 <pre class="highlight" id="highlight" aria-hidden="true"></pre>
                 <textarea id="editor" spellcheck="false" aria-label="Markdown input" aria-describedby="editor-hint" placeholder="# Start writing&#10;&#10;Markdown on this side, typeset proof on the other."></textarea>

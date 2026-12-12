@@ -353,18 +353,22 @@ $e^(i*pi) + 1 = 0$
         if (!button || hoodShown.md !== editor.value) return;
         const range = astEntries[button.dataset.index]?.range;
         if (!range) return;
+        markRow(button.parentElement);
+        selectSource(range);
+    });
+
+    function selectSource(range) {
         if (body.dataset.mode === 'proof') {
             chosenMode = 'write';
             applyMode();
         }
-        if (narrow.matches || hood.getBoundingClientRect().top < editor.getBoundingClientRect().top + 60) {
+        if (isOpen('hood') && (narrow.matches || hood.getBoundingClientRect().top < editor.getBoundingClientRect().top + 60)) {
             setOpen('hood', false);
         }
         editor.focus({ preventScroll: true });
         editor.setSelectionRange(range.start.offset, range.end.offset);
-        markRow(button.parentElement);
         revealSource(range.start.offset);
-    });
+    }
     editor.addEventListener('selectionchange', syncCaret);
     editor.addEventListener('select', syncCaret);
     editor.addEventListener('click', syncCaret);
@@ -416,7 +420,7 @@ $e^(i*pi) + 1 = 0$
     });
 
     // The AST from the last compile, so the drawer doesn't parse the same text again.
-    let lastParse = { md: null, ast: null, error: null };
+    let lastParse = { md: null, ast: null, diagnostics: [], error: null };
 
     function parseFor(md) {
         if (lastParse.md === md) {
@@ -455,6 +459,56 @@ $e^(i*pi) + 1 = 0$
         }
     }
 
+    // Ranges are ordered UTF-16 offsets. Walk the syntax overlay once and
+    // wrap only text, even when a delimiter crosses highlight spans.
+    function markDiagnostics(diagnostics) {
+        if (!diagnostics.length) return;
+        const walker = document.createTreeWalker(highlightEl, NodeFilter.SHOW_TEXT);
+        const pieces = [];
+        let offset = 0, index = 0;
+        for (let text = walker.nextNode(); text && index < diagnostics.length; text = walker.nextNode()) {
+            const limit = offset + text.length;
+            while (index < diagnostics.length) {
+                const { start, end } = diagnostics[index].range;
+                if (start.offset >= limit) break;
+                const from = Math.max(0, start.offset - offset);
+                const to = Math.min(text.length, end.offset - offset);
+                if (from < to) pieces.push({ text, from, to });
+                if (end.offset > limit) break;
+                index++;
+            }
+            offset = limit;
+        }
+        // Split from the end so earlier offsets in the same node remain valid.
+        for (const { text, from, to } of pieces.reverse()) {
+            if (to < text.length) text.splitText(to);
+            const part = from ? text.splitText(from) : text;
+            const mark = document.createElement('mark');
+            part.replaceWith(mark);
+            mark.append(part);
+        }
+    }
+
+    const diagnosticList = $('diagnostics');
+    function showDiagnostics(diagnostics) {
+        const count = diagnostics.length;
+        const html = diagnostics.map(({ severity, message, range }, i) =>
+            `<button type="button" data-diagnostic="${i}"><b>${escapeHtml(severity)}</b>` +
+            `<span>Line ${range.start.line}, column ${range.start.column}</span>${escapeHtml(message)}</button>`
+        ).join('');
+        if (diagnosticList.innerHTML !== html) diagnosticList.innerHTML = html;
+        diagnosticList.hidden = !count;
+        setText($('diagnostic-status'), count ? `${count} Markdown warning${count === 1 ? '' : 's'}` : '');
+        markDiagnostics(diagnostics);
+    }
+
+    diagnosticList.addEventListener('click', event => {
+        const button = event.target.closest('button[data-diagnostic]');
+        if (!button || editor.value !== lastParse.md) return;
+        const diagnostic = lastParse.diagnostics[button.dataset.diagnostic];
+        if (diagnostic) selectSource(diagnostic.range);
+    });
+
     // ── Compile ────────────────────────────────────────────────────
     function update() {
         const md = editor.value;
@@ -462,12 +516,11 @@ $e^(i*pi) + 1 = 0$
         const t0 = performance.now();
         let html;
         let failed = false;
-        // Parse and render separately (together they are Keystroke.compile) so the
-        // drawer can reuse the AST.
-        lastParse = { md, ast: null, error: null };
+        // The preview, warnings and drawer share one analysis.
+        lastParse = { md, ast: null, diagnostics: [], error: null };
         try {
             try {
-                lastParse.ast = Keystroke.parse(md);
+                lastParse = { md, ...Keystroke.analyze(md), error: null };
             } catch (err) {
                 lastParse.error = err;
                 throw err;
@@ -486,6 +539,7 @@ $e^(i*pi) + 1 = 0$
         unsavedEdit = saveFailed;
         renderSaveState();
 
+        showDiagnostics(lastParse.diagnostics);
         writeProof();
         const words = (md.match(/[\p{L}\p{N}’']+/gu) || []).length;
         const detail = failed ? 'compile error'
