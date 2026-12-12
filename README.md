@@ -19,6 +19,13 @@ options and examples for `keystroke`, `keystroke/html`, `keystroke/latex` and
 Run `bun run build:docs` to generate `public/api/index.html` locally. CI runs
 the same build and fails on unresolved TypeDoc references.
 
+Choose **Download HTML**, **Download LaTeX** or **Download Markdown** in
+the proof to save the current output locally as UTF-8. HTML files contain
+the compiled fragment with a UTF-8 byte order mark for local viewing.
+For Markdown → HTML, open **Under the hood** and choose **Download AST JSON**
+to save the complete syntax tree, including collapsed branches. A failed
+conversion disables its output download until the next successful edit.
+
 The playground underlines unmatched delimiters and lists warnings above the
 editor while continuing to render the preview. Select a warning to jump to
 its source. From the editor, Shift+Tab reaches the last warning and Enter

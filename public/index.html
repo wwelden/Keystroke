@@ -75,7 +75,12 @@
             <p class="editor-hint" id="editor-hint">Tab inserts spaces. Press Escape, then Tab, to move focus out of the editor.</p>
         </section>
         <section class="sheet proof" id="proof" aria-labelledby="proof-label">
-            <div class="label"><span id="proof-label">Proof</span><em id="page-count"></em></div>
+            <div class="label">
+                <span id="proof-label">Proof</span>
+                <em id="page-count"></em>
+                <button type="button" class="pill" id="download-output" disabled>Download HTML</button>
+            </div>
+            <p id="download-error" role="alert" hidden></p>
             <p id="conversion-error" role="alert" hidden></p>
             <pre id="source-output" tabindex="0" aria-labelledby="proof-label" hidden></pre>
             <iframe id="preview" sandbox="allow-same-origin" title="Rendered output"></iframe>
@@ -95,6 +100,8 @@
             </section>
             <section class="col" aria-labelledby="ast-title" tabindex="0">
                 <h3 id="ast-title">Syntax tree <span id="ast-count"></span></h3>
+                <button type="button" class="hood-close" id="download-ast" disabled>Download AST JSON</button>
+                <p id="ast-error" role="alert" hidden></p>
                 <div class="code" id="ast-out"></div>
             </section>
             <section class="col" aria-labelledby="html-title" tabindex="0">

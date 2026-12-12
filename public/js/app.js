@@ -90,6 +90,8 @@ $e^(i*pi) + 1 = 0$
     const outputFormat = $('output-format');
     const sourceOutput = $('source-output');
     const conversionError = $('conversion-error');
+    const downloadOutput = $('download-output');
+    const downloadAst = $('download-ast');
     const formats = { markdown: 'Markdown', html: 'HTML', latex: 'LaTeX' };
     let from = 'markdown';
     let to = 'html';
@@ -539,6 +541,7 @@ $e^(i*pi) + 1 = 0$
             conversionError.hidden = false;
             setText(stats, 'Conversion failed');
         }
+        downloadOutput.disabled = !conversionError.hidden;
         proofHtml = to === 'html' ? result : '';
         sourceOutput.textContent = to === 'html' ? '' : result;
         writeProof();
@@ -550,6 +553,8 @@ $e^(i*pi) + 1 = 0$
         if (unsavedEdit && editingDraft) saveDraft();
         unsavedEdit = saveFailed;
         renderSaveState();
+        $('download-error').hidden = $('ast-error').hidden = true;
+        downloadAst.disabled = true;
         conversionError.hidden = true;
         conversionError.textContent = '';
         if (!inspectingMarkdown()) {
@@ -579,6 +584,8 @@ $e^(i*pi) + 1 = 0$
         }
         const finished = now();
         const ms = finished - t0;
+        downloadOutput.disabled = failed;
+        downloadAst.disabled = !lastParse.ast;
         proofHtml = html;
 
         showDiagnostics(lastParse.diagnostics);
@@ -591,6 +598,48 @@ $e^(i*pi) + 1 = 0$
             : stageTimes(parsed - t0, lastParse.lexerMs, finished - parsed, ms);
         if (body.classList.contains('hood-open')) renderHood(md, html);
     }
+
+    const files = {
+        html: ['keystroke.html', 'text/html'],
+        latex: ['keystroke.tex', 'application/x-tex'],
+        markdown: ['keystroke.md', 'text/markdown'],
+        ast: ['keystroke.ast.json', 'application/json'],
+    };
+
+    function download(tree) {
+        // A click can arrive before the editor's scheduled animation frame.
+        if (unsavedEdit) {
+            cancelAnimationFrame(pending);
+            update();
+        }
+        if (tree ? downloadAst.disabled : downloadOutput.disabled) return;
+        const error = $(tree ? 'ast-error' : 'download-error');
+        error.hidden = true;
+        try {
+            const [filename, type] = files[tree ? 'ast' : to];
+            let text = tree ? JSON.stringify(lastParse.ast, null, 2)
+                : to === 'html' ? proofHtml : sourceOutput.textContent;
+            // Local HTML fragments have no HTTP charset header.
+            if (!tree && to === 'html' && text) text = '\uFEFF' + text;
+            const blob = new Blob([text], { type: type + ';charset=utf-8' });
+            const link = document.createElement('a');
+            link.download = filename;
+            const url = URL.createObjectURL(blob);
+            try {
+                link.href = url;
+                link.click();
+            } finally {
+                // Give the browser time to start reading the local file.
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+            }
+        } catch (err) {
+            error.textContent = 'Download failed: ' + String(err);
+            error.hidden = false;
+        }
+    }
+
+    downloadOutput.addEventListener('click', () => download(false));
+    downloadAst.addEventListener('click', () => download(true));
 
     // ── Draft ──────────────────────────────────────────────────────
     // The draft is saved only when the user edits it. A loaded sample is
@@ -801,6 +850,7 @@ $e^(i*pi) + 1 = 0$
     // replace the editor value or its pending save when changing formats.
     const markdownPlaceholder = editor.placeholder;
     function syncFormats() {
+        setText(downloadOutput, 'Download ' + formats[to]);
         inputFormat.value = from;
         outputFormat.value = to;
         for (const option of outputFormat.options) option.disabled = option.value === from;

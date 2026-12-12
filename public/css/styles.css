@@ -330,7 +330,11 @@ body.keyboard .manuscript:focus-within .editor-hint { opacity: 1; }
     padding: 18px 28px;
     font: 14.5px/1.75 var(--mono);
 }
-#conversion-error { padding: 0 28px; color: var(--accent); overflow-wrap: anywhere; }
+.proof .label { flex-wrap: wrap; gap: 6px; }
+#download-output { color: var(--ink); font-weight: 500; }
+#download-ast { margin-bottom: 10px; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+#download-error, #conversion-error { padding: 0 28px; color: var(--accent); overflow-wrap: anywhere; }
 .proof iframe { flex: 1; width: 100%; border: 0; background: var(--sheet); }
 
 /* ── Under the hood drawer ────────────────────────────────── */

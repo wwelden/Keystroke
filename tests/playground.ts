@@ -46,6 +46,7 @@ class FakeElement {
     clientWidth = 0;
     inert = false;
     hidden = false;
+    disabled = false;
     contentDocument = null;
     options: unknown[] = [];
     /** How many times textContent was assigned: a live region is announced on each write. */
@@ -145,13 +146,32 @@ export function loadPlayground(options: {
         return Keystroke.convert(source, route);
     };
     byId('output-format').options = ['markdown', 'html', 'latex'].map(value => ({ value }));
+    const downloads: { filename: string; blob: Blob }[] = [];
+    const urls = new Map<string, Blob>();
     vm.runInNewContext(readFileSync(APP_JS, 'utf8'), {
+        Blob,
+        URL: {
+            createObjectURL(blob: Blob) {
+                const url = 'blob:' + urls.size;
+                urls.set(url, blob);
+                return url;
+            },
+            revokeObjectURL(url: string) { urls.delete(url); },
+        },
+        setTimeout(callback: () => void) { callback(); },
         Keystroke: { ...Keystroke, parse, analyze, profileAnalysis, convert },
         localStorage: storage,
         document: {
             documentElement: new FakeElement(),
             body: new FakeElement(),
             get activeElement() { return focused; },
+            createElement(tag: string) {
+                if (tag !== 'a') throw new Error('Unexpected element ' + tag);
+                return {
+                    href: '', download: '',
+                    click() { downloads.push({ filename: this.download, blob: urls.get(this.href)! }); },
+                };
+            },
             createTreeWalker: () => ({ nextNode: () => null }),
             getElementById: byId,
             querySelectorAll: () => [],
@@ -175,6 +195,8 @@ export function loadPlayground(options: {
     return {
         editor,
         storage,
+        downloads,
+        urls,
         changeFormat(side: 'input' | 'output', value: string) {
             const select = byId(side + '-format');
             select.value = value;
