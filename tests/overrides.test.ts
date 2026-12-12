@@ -45,3 +45,24 @@ test('link overrides render escaped labels and nested image overrides', () => {
         IMAGE: ({ node }) => node.alt === 'photo' ? '<picture></picture>' : '',
     } })).toBe('A &amp; B <picture></picture>');
 });
+
+test.each(['builtin', 'renderDefault', 'renderChildren'] as const)(
+    'mixed link labels honor TEXT overrides through %s', mode => {
+        const source = '[before ![photo](pic) after](/url)';
+        const renderers: RendererOverrides = {
+            TEXT: ({ node }) => node.value.toUpperCase(),
+        };
+        if (mode !== 'builtin') renderers.LINK = context => context[mode]();
+        const label = 'BEFORE <img src="pic" alt="photo"> AFTER';
+        expect(compile(source, { renderers })).toBe(
+            mode === 'renderChildren' ? label : `<a href="/url">${label}</a>`
+        );
+    }
+);
+
+test('default rendering of link text escapes once, including when delegated', () => {
+    const source = '[a & ![photo](pic) <b>](/url)';
+    const expected = '<a href="/url">a &amp; <img src="pic" alt="photo"> &lt;b&gt;</a>';
+    expect(compile(source)).toBe(expected);
+    expect(compile(source, { renderers: { TEXT: ({ renderDefault }) => renderDefault() } })).toBe(expected);
+});

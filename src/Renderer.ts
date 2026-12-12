@@ -66,18 +66,22 @@ export class Renderer {
     constructor(private readonly options: RenderOptions = {}) {}
 
     render(node: MarkdownNode): string {
+        return this.renderNode(node);
+    }
+
+    private renderNode(node: MarkdownNode, inLinkLabel = false): string {
         // The runtime discriminator selects the callback for this node class.
         const override = this.options.renderers?.[node.type as keyof RenderNodeMap] as
             ((context: RenderContext<MarkdownNode>) => string) | undefined;
-        if (!override) return this.renderDefault(node);
+        if (!override) return this.renderDefault(node, inLinkLabel);
         return override({
             node,
             renderChildren: () => this.renderChildren(node),
-            renderDefault: () => this.renderDefault(node),
+            renderDefault: () => this.renderDefault(node, inLinkLabel),
         });
     }
 
-    private renderDefault(node: MarkdownNode): string {
+    private renderDefault(node: MarkdownNode, inLinkLabel: boolean): string {
         switch (node.type) {
             case TokenType.TABLE: {
                 const [header, ...rows] = node.children;
@@ -120,7 +124,7 @@ export class Renderer {
             case TokenType.HORIZONTAL_RULE:
                 return `<hr>\n`;
             case TokenType.TEXT:
-                return node.value || "";
+                return inLinkLabel ? escapeHtml(node.value) : node.value || "";
             case TokenType.EOF:
                 return "";
             case TokenType.ILLEGAL:
@@ -227,9 +231,7 @@ export class Renderer {
         // child nodes, whose surrounding text must stay HTML-escaped.
         if (node.type === TokenType.LINK) {
             if (!node.children.length) return escapeHtml((node as LinkNode).text);
-            return node.children.map(child =>
-                child.type === TokenType.TEXT ? escapeHtml(child.value) : this.render(child)
-            ).join('');
+            return node.children.map(child => this.renderNode(child, true)).join('');
         }
         // Don't join with spaces - let the actual Space nodes handle spacing
         const children = node.children;

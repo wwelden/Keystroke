@@ -56,6 +56,7 @@ export declare class Renderer {
     private readonly options;
     constructor(options?: RenderOptions);
     render(node: MarkdownNode): string;
+    private renderNode;
     private renderDefault;
     private renderChildren;
 }

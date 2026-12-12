@@ -8,17 +8,20 @@ export class Renderer {
         this.options = options;
     }
     render(node) {
+        return this.renderNode(node);
+    }
+    renderNode(node, inLinkLabel = false) {
         // The runtime discriminator selects the callback for this node class.
         const override = this.options.renderers?.[node.type];
         if (!override)
-            return this.renderDefault(node);
+            return this.renderDefault(node, inLinkLabel);
         return override({
             node,
             renderChildren: () => this.renderChildren(node),
-            renderDefault: () => this.renderDefault(node),
+            renderDefault: () => this.renderDefault(node, inLinkLabel),
         });
     }
-    renderDefault(node) {
+    renderDefault(node, inLinkLabel) {
         switch (node.type) {
             case TokenType.TABLE: {
                 const [header, ...rows] = node.children;
@@ -63,7 +66,7 @@ export class Renderer {
             case TokenType.HORIZONTAL_RULE:
                 return `<hr>\n`;
             case TokenType.TEXT:
-                return node.value || "";
+                return inLinkLabel ? escapeHtml(node.value) : node.value || "";
             case TokenType.EOF:
                 return "";
             case TokenType.ILLEGAL:
@@ -173,7 +176,7 @@ export class Renderer {
         if (node.type === TokenType.LINK) {
             if (!node.children.length)
                 return escapeHtml(node.text);
-            return node.children.map(child => child.type === TokenType.TEXT ? escapeHtml(child.value) : this.render(child)).join('');
+            return node.children.map(child => this.renderNode(child, true)).join('');
         }
         // Don't join with spaces - let the actual Space nodes handle spacing
         const children = node.children;
