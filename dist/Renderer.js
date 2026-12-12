@@ -14,11 +14,21 @@ export class Renderer {
                 return `<ul>${this.renderChildren(node)}</ul>\n`;
             case TokenType.LIST_ITEM:
                 return `<li>${this.renderChildren(node)}</li>\n`;
-            // The label wraps the box and its text so the text names the box.
             case TokenType.CHECKLIST:
-                return `<li><label><input type="checkbox">${this.renderChildren(node)}</label></li>\n`;
-            case TokenType.CHECKLIST_CHECKED:
-                return `<li><label><input type="checkbox" checked>${this.renderChildren(node)}</label></li>\n`;
+            case TokenType.CHECKLIST_CHECKED: {
+                const checked = node.type === TokenType.CHECKLIST_CHECKED ? ' checked' : '';
+                // Only the item's own text labels its checkbox.
+                let label = '', nested = '';
+                for (const child of node.children) {
+                    if (child.type === TokenType.ORDERED_LIST || child.type === TokenType.UNORDERED_LIST) {
+                        nested += this.render(child);
+                    }
+                    else {
+                        label += this.render(child);
+                    }
+                }
+                return `<li><label><input type="checkbox"${checked}>${label}</label>${nested}</li>\n`;
+            }
             case TokenType.BLOCKQUOTE:
                 return `<blockquote>${this.renderChildren(node)}</blockquote>\n`;
             case TokenType.HORIZONTAL_RULE:
