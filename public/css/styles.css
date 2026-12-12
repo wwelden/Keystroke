@@ -552,7 +552,8 @@ body.cheat-open .cheat { opacity: 1; transform: none; visibility: visible; trans
 
     .hood { right: 8px; left: 8px; height: calc(100% - 210px); }
     .hood-head h2 { white-space: nowrap; }
-    .steps { display: none; }
+    .hood-head { flex-wrap: wrap; gap: 6px 12px; }
+    .steps { order: 1; width: 100%; line-height: 1.6; }
     .cols { display: block; overflow: auto; }
     .col { overflow: visible; border-right: 0; border-bottom: 1px solid var(--hood-line); }
     .col h3 { top: 0; }

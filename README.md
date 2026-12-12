@@ -18,6 +18,17 @@ enclosing node. On narrow screens, selecting a node closes the drawer to
 show the source. Closing the drawer preserves collapsed branches until the
 source changes.
 
+The drawer shows compiler time for the current draft. Edits made with the
+drawer closed show combined lexing and parsing time. Edit with it open to
+see them separately. Opening the drawer reuses the last compile.
+
+**Lex** measures setup of the main lexer and each token request, including
+lookahead. **Parse** covers the rest of analysis, including nested parsers
+and diagnostics. **Render** measures HTML generation. **Total** excludes
+highlighting, preview updates and building the drawer’s token and tree views.
+Reading the clock for each token adds overhead while the drawer is open,
+and short stages can round to zero.
+
 ## Features
 
 - **Markdown Parser**: Supports headers, bold, italic, strikethrough, lists, blockquotes, links, and more
