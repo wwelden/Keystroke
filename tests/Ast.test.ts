@@ -127,7 +127,7 @@ describe('AST Nodes', () => {
             const token = new Token(TokenType.TEXT, 'Sample text');
             const node = new ParagraphNode(token, 'Sample text');
 
-            expect(node.type).toBe(TokenType.TEXT);
+            expect(node.type).toBe(TokenType.PARAGRAPH);
             expect(node.value).toBe('Sample text');
             expect(node.text).toBe('Sample text');
         });

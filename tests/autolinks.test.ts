@@ -15,7 +15,7 @@ test.each([
     ['[https://x.org](page)', anchor('page', 'https://x.org')],
     ['[x](javascript:alert(1))', 'x'],
     ['[a & b](/a?b=1&c=2)', anchor('/a?b=1&amp;c=2', 'a &amp; b')],
-])('renders %j', (source, html) => expect(compile(source)).toBe(html));
+])('renders %j', (source, html) => expect(compile(source)).toBe(`<p>${html}</p>\n`));
 
 test.each(['https://', 'https:///a', 'foohttps://x.org', 'www.example.org', 'a@b.org', '<a..b@example.org>',
     '<name@-host.org>', '<javascript:alert(1)>', '<https://x.org', 'https://bad..org', '```\nhttps://x.org\n```'])(
@@ -23,7 +23,7 @@ test.each(['https://', 'https:///a', 'foohttps://x.org', 'www.example.org', 'a@b
 
 test('autolink ranges exclude punctuation and include angle brackets', () => {
     const input = '😀\r\nhttps://foo.example/test!, <a@b.org>';
-    const links = parse(input).children.filter(node => node instanceof LinkNode);
+    const links = parse(input).children[0].children.filter(node => node instanceof LinkNode);
     expect(links.map(link => input.slice(link.range!.start.offset, link.range!.end.offset)))
         .toEqual(['https://foo.example/test', '<a@b.org>']);
 });

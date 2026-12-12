@@ -8,6 +8,8 @@ const ORDERED_MARKER = /\d{1,9}\.(?=[ \t\r\n]|$)/y;
 const WORD_CHAR = /^[\p{L}\p{N}]/u;
 
 export interface ParseOptions {
+    /** Group top-level prose into paragraphs. Set false for the v1 flat AST. */
+    paragraphs?: boolean;
     /** Recognize a leading pair of standalone --- lines as a metadata block. */
     frontMatter?: boolean;
 }

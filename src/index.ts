@@ -28,7 +28,7 @@ export function analyze(markdown: string): AnalysisResult;
 export function analyze(markdown: string, options?: ParseOptions): AnalysisResult;
 export function analyze(markdown: string, options?: ParseOptions): AnalysisResult {
     const parser = new Parser(new Lexer(markdown, undefined, options));
-    const ast = parser.parse();
+    const ast = parser.parse(options);
     return { ast, diagnostics: parser.getDiagnostics() };
 }
 
@@ -36,7 +36,7 @@ export function analyze(markdown: string, options?: ParseOptions): AnalysisResul
 export function parse(markdown: string): DocumentNode;
 export function parse(markdown: string, options?: ParseOptions): DocumentNode;
 export function parse(markdown: string, options?: ParseOptions): DocumentNode {
-    return new Parser(new Lexer(markdown, undefined, options)).parse();
+    return new Parser(new Lexer(markdown, undefined, options)).parse(options);
 }
 
 /** Renders a Markdown AST (or any node within one) to an HTML string. */

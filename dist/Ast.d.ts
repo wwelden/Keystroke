@@ -131,7 +131,8 @@ export declare class SpaceNode extends WhitespaceNode {
     constructor(token: Token);
 }
 export declare class NewlineNode extends WhitespaceNode {
-    constructor(token: Token);
+    kind: 'soft' | 'hard';
+    constructor(token: Token, kind?: 'soft' | 'hard');
 }
 export declare class BoldNode extends TextFormattingNode {
     constructor(token: Token, text: string);

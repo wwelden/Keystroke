@@ -479,14 +479,14 @@ describe('htmlToLatexBodyOnly preserves content', () => {
       );
     });
 
-    it('drops the <br> the Markdown compiler emits after a heading', () => {
-      const html = compile('# Title\n\nSome text.\n');
+    it('drops the <br> legacy Markdown emits after a heading', () => {
+      const html = compile('# Title\n\nSome text.\n', { paragraphs: false });
       expect(htmlToLatex(html)).not.toMatch(/\\section\{Title\}\s*\\\\/);
       expect(htmlToLatexBodyOnly(html)).toBe('\\section{Title}\n Some text.\n\\\\');
     });
 
-    it('drops the second <br> the Markdown compiler emits between paragraphs', () => {
-      expect(htmlToLatexBodyOnly(compile('para one\n\npara two\n'))).toBe('para one\n\\\\\n\n para two\n\\\\');
+    it('drops the second <br> legacy Markdown emits between paragraphs', () => {
+      expect(htmlToLatexBodyOnly(compile('para one\n\npara two\n', { paragraphs: false }))).toBe('para one\n\\\\\n\n para two\n\\\\');
     });
 
     it.each([

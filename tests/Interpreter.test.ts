@@ -7,7 +7,7 @@ describe('Markdown Interpreter', () => {
         const lexer = new Lexer(input);
         const parser = new Parser(lexer);
         const renderer = new Renderer();
-        const ast = parser.parse();
+        const ast = parser.parse({ paragraphs: false });
         return renderer.render(ast);
     }
 

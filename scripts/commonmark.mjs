@@ -9,13 +9,12 @@ const examples = JSON.parse(readFileSync(fixture, 'utf8'));
 const sections = new Map();
 const results = { exact: [], variant: [] };
 
-// Keep this deliberately narrow. Only allow the single-paragraph wrapper,
-// end-of-line break and b/i tag spellings used by the current renderer.
+// Allow only b/i tag spellings in an otherwise identical single paragraph.
 function isVariant(actual, expected) {
     const paragraph = /^<p>([^\n]*)<\/p>\n$/.exec(expected);
     if (!paragraph) return false;
     const body = paragraph[1].replace(/<(\/?)strong>/g, '<$1b>').replace(/<(\/?)em>/g, '<$1i>');
-    return actual === body + '<br>\n';
+    return actual === `<p>${body}</p>\n`;
 }
 
 for (const { section, example, markdown, html } of examples) {

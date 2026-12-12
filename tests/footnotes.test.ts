@@ -24,12 +24,12 @@ test('multiline notes preserve formatting, CRLF positions and diagnostics', () =
     const input = 'A[^n]\r\n[^n]: **strong**\r\n    second\r\n\t**unfinished\r\nafter';
     const { ast, diagnostics } = analyze(input);
     expect(render(ast)).toContain('<b>strong</b><br>\nsecond<br>\n**unfinished');
-    expect(render(ast)).toContain('after<section');
+    expect(render(ast)).toContain('after</p>\n<section');
     expect(diagnostics[0].range.start.offset).toBe(input.indexOf('**unfinished'));
 });
 
 test('unresolved, escaped and code references do not create notes', () => {
-    expect(compile('A[^missing]')).toBe('A[^missing]');
+    expect(compile('A[^missing]')).toBe('<p>A[^missing]</p>\n');
     const html = compile('```\n[^x]: hidden\n```\n[^x] `[^a]` \\[^a]\n[^a]: unused');
     expect(html).not.toContain('footnotes');
     expect(html).toContain('<code>[^a]</code>');

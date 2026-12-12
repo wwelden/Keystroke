@@ -10,7 +10,7 @@ test.each([
     ['**<tag>**', '<b>&lt;tag&gt;</b>'],
     ['[<tag> &](#id)', '<a href="#id">&lt;tag&gt; &amp;</a>'],
 ])('escapes Markdown text exactly once for %j', (source, expected) => {
-    expect(compile(source)).toBe(expected);
+    expect(compile(source)).toBe(`<p>${expected}</p>\n`);
 });
 
 test('direct AST rendering escapes math, paragraph and fallback values', () => {
@@ -18,7 +18,7 @@ test('direct AST rendering escapes math, paragraph and fallback values', () => {
     expect(render(new MathNode(token, '<x>'))).toBe('<span class="math">&lt;x&gt;</span>');
     expect(render(new SuperscriptNode(token, '<x>'))).toBe('<sup>&lt;x&gt;</sup>');
     expect(render(new SubscriptNode(token, '<x>'))).toBe('<sub>&lt;x&gt;</sub>');
-    expect(render({ type: TokenType.PARAGRAPH, value: '<x>', children: [] })).toBe('&lt;x&gt;');
+    expect(render({ type: TokenType.PARAGRAPH, value: '<x>', children: [] })).toBe('<p>&lt;x&gt;</p>\n');
     expect(render({ type: TokenType.LEFT_BRACE, value: '<x>', children: [] })).toBe('<span>&lt;x&gt;</span>\n');
 });
 

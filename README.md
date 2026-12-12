@@ -193,6 +193,25 @@ relative URLs and HTTP(S).
 Custom renderer callbacks still return trusted HTML. Sanitize the final
 output before inserting it into a page when using untrusted content.
 
+### Paragraphs and line breaks
+
+In v2, consecutive lines of top-level prose form a `ParagraphNode`. Its
+children hold inline content and `NewlineNode` breaks with a `kind` of
+`soft` or `hard`. A soft wrap produces a newline that browsers normally
+collapse to a space. End a line with two or more spaces or one unescaped
+backslash for a hard break. Blank lines and block elements end a paragraph.
+The final line ending does not add a break.
+
+```ts
+compile('First\nline  \nnext\n\nSecond');
+// '<p>First\nline<br>\nnext</p>\n<p>Second</p>\n'
+```
+
+For the v1 flat AST and a `<br>` for each prose newline, pass
+`{ paragraphs: false }` to `compile`, `parse`, `analyze` or `parser.parse`.
+Choose this when parsing. Rendering follows the tree structure. This option
+keeps v2 HTML escaping enabled.
+
 ### Heading IDs, permalinks and a table of contents
 
 Pass `{ headingIds: true }` to `compile` or `render` to add IDs. Use
@@ -246,7 +265,7 @@ const renderers: RendererOverrides = {
     node.language === 'ts' ? `<figure>${renderDefault()}</figure>` : renderDefault(),
 };
 
-compile('**Important**', { renderers }); // <strong>Important</strong>
+compile('**Important**', { renderers }); // <p><strong>Important</strong></p>
 ```
 
 `renderChildren()` renders the current node's children, or the label of a link.
@@ -292,7 +311,7 @@ Manually constructed nodes and tokens may omit the range.
 
 ```ts
 const source = '😀 **hello**';
-const range = parse(source).children[2].range!;
+const range = parse(source).children[0].children[2].range!;
 source.slice(range.start.offset, range.end.offset); // "**hello**"
 ```
 
@@ -417,7 +436,7 @@ The [unmodified examples](tests/commonmark/spec-0.31.2.json) come from
 MacFarlane, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 The report separates exact matches from single-paragraph formatting variants
-(omitted paragraph wrapper, final line break, and `b`/`i` instead of
+(`b`/`i` instead of
 `strong`/`em`). The exact percentage excludes variants. CI checks example IDs,
 so a new pass cannot hide a regression elsewhere. After reviewing changes, run
 `bun run commonmark --update` and commit the [baseline](tests/commonmark/baseline.json)

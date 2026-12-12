@@ -25,7 +25,7 @@ describe('Parser', () => {
     function parse(input: string): DocumentNode {
         const lexer = new Lexer(input);
         const parser = new Parser(lexer);
-        return parser.parse();
+        return parser.parse({ paragraphs: false });
     }
 
     describe('Headers', () => {
@@ -217,7 +217,7 @@ describe('Parser', () => {
         // node that swallowed the rest of the line.
         it('keeps a lone $ and the prose after it as literal text', () => {
             const parser = new Parser(new Lexer('Price: $5 today.'));
-            const doc = parser.parse();
+            const doc = parser.parse({ paragraphs: false });
             expect(doc.children.some(child => child instanceof MathNode)).toBe(false);
             expect(doc.children.map(child => child.value).join('')).toBe('Price: $5 today.');
             expect(parser.getErrors()).toEqual([]);
@@ -320,7 +320,7 @@ describe('Parser', () => {
     describe('Code', () => {
         function parseWithErrors(input: string): [DocumentNode, string[]] {
             const parser = new Parser(new Lexer(input));
-            const doc = parser.parse();
+            const doc = parser.parse({ paragraphs: false });
             return [doc, parser.getErrors()];
         }
 
@@ -388,7 +388,7 @@ describe('Parser', () => {
     describe('Errors', () => {
         function errorsFor(input: string): string[] {
             const parser = new Parser(new Lexer(input));
-            parser.parse();
+            parser.parse({ paragraphs: false });
             return parser.getErrors();
         }
 

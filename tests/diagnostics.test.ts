@@ -34,7 +34,7 @@ test('valid input returns an AST with no warnings from a single parse', () => {
         const { ast, diagnostics } = analyze('**valid** and `**`');
         expect(spy).toHaveBeenCalledTimes(1);
         expect(diagnostics).toEqual([]);
-        expect(render(ast)).toBe('<b>valid</b> and <code>**</code>');
+        expect(render(ast)).toBe('<p><b>valid</b> and <code>**</code></p>\n');
     } finally {
         spy.mockRestore();
     }

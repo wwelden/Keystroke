@@ -81,7 +81,7 @@ describe('playground drawer (#136)', () => {
         expect(page.html.textContent).toBe(Keystroke.compile('**bold** move'));
         // The counts in the pane headings follow.
         expect(page.el('tokens-count').textContent).toBe('5');
-        expect(page.el('ast-count').textContent).toBe('4');  // DOCUMENT, BOLD and two TEXT
+        expect(page.el('ast-count').textContent).toBe('5');  // DOCUMENT, PARAGRAPH, BOLD and two TEXT
         expect(page.el('html-count').textContent).toBe(`${Keystroke.compile('**bold** move').length} B`);
     });
 
@@ -374,7 +374,7 @@ describe('playground syntax tree (#138)', () => {
         expect(page.ast.textContent).toBe('DOCUMENT document\n');
         expect(page.ast.innerHTML).not.toContain('ast-toggle');
         page.type('**new**');
-        expect(page.ast.innerHTML.match(/aria-expanded="true"/g)).toHaveLength(2);
+        expect(page.ast.innerHTML.match(/aria-expanded="true"/g)).toHaveLength(3);
         expect(page.ast.innerHTML).toContain('aria-label="BOLD **, 1 child"');
         expect(page.ast.textContent).toContain('TEXT new');
     });
@@ -407,15 +407,15 @@ describe('playground syntax tree (#138)', () => {
         const draft = '😀 same **bold *same***';
         const page = loadPlayground({ draft });
         page.toggleHood();
-        const rows = Array.from({ length: 7 }, (_, i) => page.el('row' + i));
+        const rows = Array.from({ length: 8 }, (_, i) => page.el('row' + i));
         page.ast.children = rows;
         page.moveCaret(draft.lastIndexOf('same') + 1);
-        expect(rows[6].attributes.get('aria-current')).toBe('true');
+        expect(rows[7].attributes.get('aria-current')).toBe('true');
         page.moveCaret(draft.indexOf('*same'));
-        expect(rows[5].attributes.get('aria-current')).toBe('true');
-        expect(rows[6].attributes.has('aria-current')).toBe(false);
+        expect(rows[6].attributes.get('aria-current')).toBe('true');
+        expect(rows[7].attributes.has('aria-current')).toBe(false);
         page.typeWithoutFrame('new');
-        expect(rows[5].attributes.has('aria-current')).toBe(false);
+        expect(rows[6].attributes.has('aria-current')).toBe(false);
         page.moveCaret(1);
         expect(rows.some(row => row.attributes.has('aria-current'))).toBe(false);
     });
@@ -424,7 +424,7 @@ describe('playground syntax tree (#138)', () => {
         const draft = '😀\n```js\na\nb\n```\nafter';
         const page = loadPlayground({ draft });
         page.toggleHood();
-        const button = { dataset: { index: '2' }, parentElement: page.el('block') };
+        const button = { dataset: { index: '3' }, parentElement: page.el('block') };
         page.ast.dispatch('click', { target: { closest: (selector: string) => selector === '.ast-source' ? button : null } });
         expect(draft.slice(page.editor.selectionStart, page.editor.selectionEnd)).toBe('```js\na\nb\n```\n');
     });
@@ -511,27 +511,28 @@ describe('playground syntax tree (#138)', () => {
             '    LIST_ITEM -',
             '      TEXT',
             '      TEXT two',
-            '  BOLD **',
-            '    TEXT bold',
-            '  INLINE_CODE `',
-            '    TEXT a',
-            '    TEXT',
-            '    TEXT',
-            '    TEXT b',
+            '  PARAGRAPH',
+            '    BOLD **',
+            '      TEXT bold',
+            '    INLINE_CODE `',
+            '      TEXT a',
+            '      TEXT',
+            '      TEXT',
+            '      TEXT b',
             '',
         ].join('\n'));
-        expect(page.el('ast-count').textContent).toBe('17');
+        expect(page.el('ast-count').textContent).toBe('18');
     });
 
     test('the tree and count follow edits to and from a multi-line fence, and a reopen keeps them', () => {
         const page = loadPlayground({ draft: 'plain' });
         page.toggleHood();
-        expect(page.ast.textContent).toBe('DOCUMENT document\n  TEXT plain\n');
-        expect(page.el('ast-count').textContent).toBe('2');
+        expect(page.ast.textContent).toBe('DOCUMENT document\n  PARAGRAPH\n    TEXT plain\n');
+        expect(page.el('ast-count').textContent).toBe('3');
 
         page.type(FENCE + '\n\nafter');
-        expect(page.ast.textContent).toBe('DOCUMENT document\n  CODE_BLOCK a b c\n  TEXT after\n');
-        expect(page.el('ast-count').textContent).toBe('3');
+        expect(page.ast.textContent).toBe('DOCUMENT document\n  CODE_BLOCK a b c\n  PARAGRAPH\n    TEXT after\n');
+        expect(page.el('ast-count').textContent).toBe('4');
 
         // Unchanged text: the pane is kept, with the count it had.
         const writes = page.ast.htmlWrites;
@@ -540,11 +541,11 @@ describe('playground syntax tree (#138)', () => {
         page.toggleHood();
         expect(page.ast.htmlWrites).toBe(writes);
         expect(page.el('ast-count').textWrites).toBe(countWrites);
-        expect(page.el('ast-count').textContent).toBe('3');
+        expect(page.el('ast-count').textContent).toBe('4');
 
         page.type('plain');
-        expect(page.ast.textContent).toBe('DOCUMENT document\n  TEXT plain\n');
-        expect(page.el('ast-count').textContent).toBe('2');
+        expect(page.ast.textContent).toBe('DOCUMENT document\n  PARAGRAPH\n    TEXT plain\n');
+        expect(page.el('ast-count').textContent).toBe('3');
     });
 });
 

@@ -16,11 +16,11 @@ export * from './Ast.js';
 export { outline } from './Headings.js';
 export function analyze(markdown, options) {
     const parser = new Parser(new Lexer(markdown, undefined, options));
-    const ast = parser.parse();
+    const ast = parser.parse(options);
     return { ast, diagnostics: parser.getDiagnostics() };
 }
 export function parse(markdown, options) {
-    return new Parser(new Lexer(markdown, undefined, options)).parse();
+    return new Parser(new Lexer(markdown, undefined, options)).parse(options);
 }
 export function render(ast, options) {
     return new Renderer(options).render(ast);

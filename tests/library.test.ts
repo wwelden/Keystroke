@@ -197,7 +197,7 @@ describe('core API', () => {
         const doc = parse('# Title\n**bold**');
         expect(doc).toBeInstanceOf(DocumentNode);
         expect(doc.children[0]).toBeInstanceOf(Header1Node);
-        expect(doc.children.some(child => child instanceof BoldNode)).toBe(true);
+        expect(doc.children[1].children.some(child => child instanceof BoldNode)).toBe(true);
     });
 
     it('tokenize returns the whole stream ending in one EOF', () => {
@@ -211,21 +211,21 @@ describe('core API', () => {
     });
 });
 
-describe('compile output matches the pre-split compiler', () => {
+describe('legacy paragraph mode matches the pre-split compiler', () => {
     it('has fixtures to compare', () => {
         expect(fixtures.map(f => f.name)).toEqual(['file1.md', 'function.md', 'link.md', 'nested.md']);
     });
 
     it.each(fixtures)('src: $name', ({ markdown, expected }) => {
-        expect(compile(markdown)).toBe(expected);
-        expect(render(parse(markdown))).toBe(expected);
+        expect(compile(markdown, { paragraphs: false })).toBe(expected);
+        expect(render(parse(markdown, { paragraphs: false }))).toBe(expected);
     });
 
     it('dist: every fixture', () => {
         const outputs = JSON.parse(
             runNodeModule(`
                 import { compile } from 'keystroke';
-                console.log(JSON.stringify(${JSON.stringify(fixtures.map(f => f.markdown))}.map(compile)));
+                console.log(JSON.stringify(${JSON.stringify(fixtures.map(f => f.markdown))}.map(md => compile(md, { paragraphs: false }))));
             `)
         );
         expect(outputs).toEqual(fixtures.map(f => f.expected));
