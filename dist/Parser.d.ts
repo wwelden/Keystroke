@@ -16,7 +16,7 @@ export declare class Parser {
     private addError;
     private parseHeader;
     private isUnorderedMarker;
-    private parseList;
+    private appendListItem;
     private parseListItem;
     private parseLineInline;
     private prose;

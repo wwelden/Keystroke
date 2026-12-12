@@ -79,19 +79,26 @@ export class Parser {
         return t === TokenType.UNORDERED_LIST || t === TokenType.LIST_ITEM ||
             t === TokenType.CHECKLIST || t === TokenType.CHECKLIST_CHECKED;
     }
-    // Groups consecutive list lines into one list: `-`, `*` and checklist
-    // items into a <ul>, `1.` items into an <ol>. Like parseHeader, leaves
-    // currentToken on the NEWLINE (or EOF) that ends the last item.
-    parseList() {
+    // Keep one active list per indentation level. A change of marker
+    // family at the same depth starts a new list under the same parent.
+    appendListItem(document, levels, indent) {
         const ordered = this.currentTokenIs(TokenType.ORDERED_LIST);
-        const sameList = (t) => ordered ? t === TokenType.ORDERED_LIST : this.isUnorderedMarker(t);
-        const list = new ListNode(new Token(ordered ? TokenType.ORDERED_LIST : TokenType.UNORDERED_LIST, this.currentToken.literal), ordered);
-        list.items.push(this.parseListItem());
-        while (this.currentTokenIs(TokenType.NEWLINE) && sameList(this.peekToken.type)) {
-            this.nextToken(); // Move past the newline onto the next marker
-            list.items.push(this.parseListItem());
+        while (levels.length && levels[levels.length - 1].indent > indent)
+            levels.pop();
+        let level = levels[levels.length - 1];
+        if (level?.indent === indent && level.list.ordered !== ordered) {
+            levels.pop();
+            level = levels[levels.length - 1];
         }
-        return list;
+        if (!level || level.indent < indent) {
+            const parent = level ? level.list.items[level.list.items.length - 1] : document;
+            const type = ordered ? TokenType.ORDERED_LIST : TokenType.UNORDERED_LIST;
+            const list = new ListNode(new Token(type, this.currentToken.literal), ordered);
+            parent.children.push(list);
+            level = { indent, list };
+            levels.push(level);
+        }
+        level.list.items.push(this.parseListItem());
     }
     parseListItem() {
         const marker = this.currentToken;
@@ -480,7 +487,27 @@ export class Parser {
     }
     parse() {
         const documentNode = new DocumentNode();
+        const levels = [];
         while (this.currentToken.type !== TokenType.EOF) {
+            // Preserve indentation as prose unless a list marker follows it.
+            const lineStart = documentNode.children.length;
+            let indent = 0;
+            while (this.isSpaceOrTab(this.currentToken)) {
+                const tab = this.currentTokenIs(TokenType.TAB);
+                indent += tab ? 4 - indent % 4 : 1;
+                documentNode.children.push(tab ? new TabNode(this.currentToken) : new SpaceNode(this.currentToken));
+                this.nextToken();
+            }
+            if (this.currentTokenIs(TokenType.EOF))
+                break;
+            if (this.isUnorderedMarker(this.currentToken.type) || this.currentTokenIs(TokenType.ORDERED_LIST)) {
+                documentNode.children.length = lineStart;
+                this.appendListItem(documentNode, levels, indent);
+                if (this.currentTokenIs(TokenType.NEWLINE))
+                    this.nextToken();
+                continue;
+            }
+            levels.length = 0;
             let node = null;
             // Inline sub-parsers leave currentToken on the first token after
             // the construct, so the loop must not advance again for them.
@@ -500,19 +527,6 @@ export class Parser {
                 case TokenType.HORIZONTAL_RULE:
                     node = this.parseHorizontalRule();
                     consumedOwnTokens = true;
-                    break;
-                case TokenType.UNORDERED_LIST:
-                case TokenType.ORDERED_LIST:
-                case TokenType.LIST_ITEM:
-                case TokenType.CHECKLIST:
-                case TokenType.CHECKLIST_CHECKED:
-                    node = this.parseList();
-                    break;
-                case TokenType.SPACE:
-                    node = new SpaceNode(this.currentToken);
-                    break;
-                case TokenType.TAB:
-                    node = new TabNode(this.currentToken);
                     break;
                 case TokenType.NEWLINE:
                     node = new NewlineNode(this.currentToken);

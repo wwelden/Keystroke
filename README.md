@@ -20,6 +20,7 @@ A markdown parser and compiler written in TypeScript
 - **Lists**:
   - Unordered: `* item` or `- item`
   - Ordered: `1. item`. A list keeps the number it starts at, so one that begins `3. item` renders from 3
+  - Indent a marker to nest a list inside the preceding item. Return to the previous indentation for a sibling. Tabs advance to the next multiple of four columns. A blank line ends the list.
   - Checklists: `- [ ] todo` and `- [x] done`
 - **Blockquotes**: `> quoted text`
 - **Escapes**: Backslash before ASCII punctuation, e.g. `\*literal\*`. Code and math preserve backslashes.

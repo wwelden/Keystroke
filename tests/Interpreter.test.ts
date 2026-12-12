@@ -12,6 +12,16 @@ describe('Markdown Interpreter', () => {
     }
 
     it.each([
+        ['  - one\n  - two', '<ul><li>one</li>\n<li>two</li>\n</ul>\n'],
+        ['- a\n  - nested\n- b', '<ul><li>a<ul><li>nested</li>\n</ul>\n</li>\n<li>b</li>\n</ul>\n'],
+        ['- [ ] task\n  - sub', '<ul><li><label><input type="checkbox"> task</label><ul><li>sub</li>\n</ul>\n</li>\n</ul>\n'],
+        ['- [x] done\n\t3. sub\n    4. next', '<ul><li><label><input type="checkbox" checked> done</label><ol start="3"><li>sub</li>\n<li>next</li>\n</ol>\n</li>\n</ul>\n'],
+        ['- a\n  prose\n- b', '<ul><li>a</li>\n</ul>\n  prose<br>\n<ul><li>b</li>\n</ul>\n'],
+    ])('groups list items by indentation in %j', (input, expected) => {
+        expect(processMarkdown(input)).toBe(expected);
+    });
+
+    it.each([
         ['__bold__', '<b>bold</b>'],
         ['*foo_', '*foo_'],
         ['***both***', '<b><i>both</i></b>'],
