@@ -357,6 +357,18 @@ The paths are relative to your current directory. `keystroke --help` prints usag
 no output directory is given. For example, `bun src/bin.ts tests/test-files/file1.md`
 from the repository root writes `output/file1.html`.
 
+For pipelines, use `-` as the input to read UTF-8 Markdown from stdin, or
+as the output to send a file’s HTML to stdout.
+
+```bash
+cat README.md | keystroke - > page.html
+keystroke notes.md - | less
+```
+
+Both forms write only HTML to stdout. Errors go to stderr and return a
+nonzero exit code. Stdin has no filename, so use shell redirection to
+choose the output file.
+
 ## Testing
 
 Tests are written in TypeScript and use Jest with ts-jest. The full suite covers
