@@ -121,7 +121,7 @@ describe('Renderer', () => {
         });
 
         describe('end to end', () => {
-            const compile = (md: string) => renderer.render(new Parser(new Lexer(md)).parse());
+            const compile = (md: string) => renderer.render(new Parser(new Lexer(md)).parse({ paragraphs: false }));
 
             it('renders inline code', () => {
                 expect(compile('Use `a_b` here')).toBe('Use <code>a_b</code> here');
@@ -196,7 +196,7 @@ describe('Renderer', () => {
         });
 
         it('renders parsed math with superscript and subscript end to end', () => {
-            const compile = (md: string) => renderer.render(new Parser(new Lexer(md)).parse());
+            const compile = (md: string) => renderer.render(new Parser(new Lexer(md)).parse({ paragraphs: false }));
             expect(compile('$x^2^ + y~i~$ and H~2~O')).toBe(
                 '<span class="math">x<sup>2</sup> + y<sub>i</sub></span> and H<sub>2</sub>O'
             );
@@ -257,7 +257,7 @@ describe('Renderer', () => {
             doc.children.push(header);
             doc.children.push(para);
             // console.log(renderer.render(doc));
-            expect(renderer.render(doc)).toBe('<h1>Title</h1>\nText');
+            expect(renderer.render(doc)).toBe('<h1>Title</h1>\n<p>Text</p>\n');
         });
     });
 });

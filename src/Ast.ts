@@ -57,7 +57,7 @@ export class Header6Node extends HeaderNode {
 
 export class ParagraphNode extends MarkdownNode {
 	constructor(token: Token, public text: string) {
-		super(TokenType.TEXT, token.literal);
+		super(TokenType.PARAGRAPH, token.literal);
 	}
 }
 
@@ -226,7 +226,7 @@ export class SpaceNode extends WhitespaceNode {
 }
 
 export class NewlineNode extends WhitespaceNode {
-	constructor(token: Token) {
+	constructor(token: Token, public kind: 'soft' | 'hard' = 'hard') {
 		super(TokenType.NEWLINE, token.literal, '');
 	}
 }

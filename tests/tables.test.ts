@@ -14,7 +14,7 @@ test('escaped pipes and pipes inside code do not split a cell', () => {
 test('pads short rows, drops extra cells and leaves the following line alone', () => {
     const html = compile('A|B\n---|---\n|one|\nx|y|z\nafter');
     expect(html).toContain('<tr><td>one</td><td></td></tr>\n<tr><td>x</td><td>y</td></tr>');
-    expect(html.endsWith('</table>\nafter')).toBe(true);
+    expect(html.endsWith('</table>\n<p>after</p>\n')).toBe(true);
 });
 
 test('header-only tables and adjacent blocks', () => {

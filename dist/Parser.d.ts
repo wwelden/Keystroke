@@ -1,4 +1,4 @@
-import { Lexer } from "./Lexer.js";
+import { Lexer, type ParseOptions } from "./Lexer.js";
 import { SourceRange, Token } from "./Token.js";
 import { DocumentNode } from "./Ast.js";
 export interface Diagnostic {
@@ -69,5 +69,6 @@ export declare class Parser {
     private parseFootnotes;
     private tableRow;
     private parseTable;
-    parse(): DocumentNode;
+    private parseProseLine;
+    parse(options?: Pick<ParseOptions, 'paragraphs'>): DocumentNode;
 }

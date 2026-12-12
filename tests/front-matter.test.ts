@@ -4,7 +4,7 @@ const options = { frontMatter: true };
 
 test('metadata is opt-in and raw, with the block excluded from the rendered body', () => {
     const source = '---\n{"title":"Hello"}\n---\n# Body';
-    expect(compile(source)).toBe('<hr>\n{&quot;title&quot;:&quot;Hello&quot;}<br>\n<hr>\n<h1>Body</h1>\n');
+    expect(compile(source)).toBe('<hr>\n<p>{&quot;title&quot;:&quot;Hello&quot;}</p>\n<hr>\n<h1>Body</h1>\n');
     expect(parse(source).frontMatter).toBeUndefined();
     const ast = parse(source, options);
     expect(JSON.parse(ast.frontMatter!.raw)).toEqual({ title: 'Hello' });
@@ -38,7 +38,7 @@ test('CRLF and Unicode offsets stay in the original document', () => {
 
 test('metadata cannot define references or open code fences in the body', () => {
     const source = '---\n[id]: /hidden\n[^n]: hidden\n```\n---\n[id] [^n] [ok]\n[ok]: /shown';
-    expect(compile(source, options)).toBe('[id] [^n] <a href="/shown">ok</a><br>\n');
+    expect(compile(source, options)).toBe('<p>[id] [^n] <a href="/shown">ok</a></p>\n');
 });
 
 test('an empty block can close at EOF', () => {

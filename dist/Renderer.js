@@ -47,7 +47,7 @@ class RenderSession {
                 return `<${tag}${align}>${this.renderChildren(cell)}</${tag}>`;
             }
             case TokenType.PARAGRAPH:
-                return escapeHtml(node.value || "");
+                return `<p>${node.children.length ? this.renderChildren(node) : escapeHtml(node.value)}</p>\n`;
             case TokenType.UNORDERED_LIST:
                 return `<ul>${this.renderChildren(node)}</ul>\n`;
             case TokenType.LIST_ITEM:
@@ -156,7 +156,7 @@ class RenderSession {
                 return `<ol${attr}>${this.renderChildren(node)}</ol>\n`;
             }
             case TokenType.NEWLINE:
-                return "<br>\n";
+                return node.kind === 'soft' ? "\n" : "<br>\n";
             case TokenType.SPACE:
                 return " ";
             case TokenType.TAB:

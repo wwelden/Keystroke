@@ -1,5 +1,7 @@
 import { SourcePosition, Token } from "./Token.js";
 export interface ParseOptions {
+    /** Group top-level prose into paragraphs. Set false for the v1 flat AST. */
+    paragraphs?: boolean;
     /** Recognize a leading pair of standalone --- lines as a metadata block. */
     frontMatter?: boolean;
 }

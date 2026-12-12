@@ -3,7 +3,7 @@ import { autolink } from "./Autolink.js";
 import { alignments, splitRow } from "./Table.js";
 import { Lexer } from "./Lexer.js";
 import { Token, TokenType } from "./Token.js";
-import { Header1Node, Header2Node, Header3Node, Header4Node, Header5Node, Header6Node, TableNode, TableRowNode, TableCellNode, ListNode, ListItemNode, ListRelatedNode, ChecklistNode, ChecklistCheckedNode, BlockquoteNode, HorizontalRuleNode, LinkNode, ImageNode, BoldNode, ItalicNode, StrikethroughNode, InlineCodeNode, CodeBlockNode, DisplayMathNode, NewlineNode, DocumentNode, SpaceNode, TabNode, MathNode, SuperscriptNode, SubscriptNode, TextNode } from "./Ast.js";
+import { Header1Node, Header2Node, Header3Node, Header4Node, Header5Node, Header6Node, TableNode, TableRowNode, TableCellNode, ListNode, ListItemNode, ListRelatedNode, ChecklistNode, ChecklistCheckedNode, BlockquoteNode, HorizontalRuleNode, LinkNode, ImageNode, BoldNode, ItalicNode, StrikethroughNode, InlineCodeNode, CodeBlockNode, DisplayMathNode, NewlineNode, ParagraphNode, DocumentNode, SpaceNode, TabNode, MathNode, SuperscriptNode, SubscriptNode, TextNode } from "./Ast.js";
 // An unparenthesized ^ or ~ operand: an optional sign, then a number or a run
 // of letters and digits.
 const SCRIPT_OPERAND = /^[+-]?(?:\d*\.\d+|\d+|[\p{L}\p{N}]+)/u;
@@ -691,7 +691,49 @@ export class Parser {
         table.range = { start, end };
         return table;
     }
-    parse() {
+    // Hold the break until a second prose line confirms the continuation.
+    // Blank lines, definitions, blocks and EOF discard it.
+    parseProseLine(document, pending) {
+        const start = this.currentToken.range?.start;
+        const previous = document.children[document.children.length - 1];
+        let paragraph;
+        if (pending && previous instanceof ParagraphNode) {
+            paragraph = previous;
+            const last = paragraph.children[paragraph.children.length - 1];
+            const range = last?.range;
+            // An escaped backslash occupies two source units and stays literal.
+            if (pending.kind === 'soft' && last?.type === TokenType.TEXT && last.value === '\\' &&
+                range && range.end.offset - range.start.offset === 1 &&
+                pending.range && range.end.offset === pending.range.start.offset) {
+                paragraph.children.pop();
+                pending.kind = 'hard';
+                pending.range = { start: range.start, end: pending.range.end };
+            }
+            paragraph.children.push(pending);
+        }
+        else {
+            paragraph = new ParagraphNode(new Token(TokenType.PARAGRAPH, ''), '');
+            document.children.push(paragraph);
+        }
+        this.parseLineInline(paragraph);
+        const end = this.currentToken.range?.start;
+        if (start && end)
+            paragraph.range = { start: paragraph.range?.start ?? start, end };
+        const children = paragraph.children;
+        const count = children.length;
+        while (children[children.length - 1]?.type === TokenType.SPACE)
+            children.pop();
+        if (!this.currentTokenIs(TokenType.NEWLINE))
+            return;
+        const kind = count - children.length >= 2 ? 'hard' : 'soft';
+        const newline = located(new NewlineNode(this.currentToken, kind), this.currentToken);
+        const last = children[children.length - 1]?.range;
+        if (kind === 'hard' && newline.range && last)
+            newline.range = { start: last.end, end: newline.range.end };
+        this.nextToken();
+        return newline;
+    }
+    parse(options) {
         const start = this.currentToken;
         this.references.collect(this.lexer);
         const documentNode = new DocumentNode();
@@ -700,26 +742,32 @@ export class Parser {
             this.nextToken();
         }
         const levels = [];
+        const semantic = options?.paragraphs !== false;
+        let pendingBreak;
         while (this.currentToken.type !== TokenType.EOF) {
             if (this.references.lines.has(this.currentToken.range?.start.line ?? -1)) {
                 levels.length = 0;
+                pendingBreak = undefined;
                 this.consumeLine();
                 continue;
             }
-            // Preserve indentation as prose unless a list marker follows it.
+            // Legacy mode preserves indentation outside lists.
             const lineStart = documentNode.children.length;
             let indent = 0;
             while (this.isSpaceOrTab(this.currentToken)) {
                 const tab = this.currentTokenIs(TokenType.TAB);
                 indent += tab ? 4 - indent % 4 : 1;
-                const space = tab ? new TabNode(this.currentToken) : new SpaceNode(this.currentToken);
-                documentNode.children.push(located(space, this.currentToken));
+                if (!semantic) {
+                    const space = tab ? new TabNode(this.currentToken) : new SpaceNode(this.currentToken);
+                    documentNode.children.push(located(space, this.currentToken));
+                }
                 this.nextToken();
             }
             if (this.currentTokenIs(TokenType.EOF))
                 break;
             if (this.isUnorderedMarker(this.currentToken.type) || this.currentTokenIs(TokenType.ORDERED_LIST)) {
                 documentNode.children.length = lineStart;
+                pendingBreak = undefined;
                 this.appendListItem(documentNode, levels, indent);
                 if (this.currentTokenIs(TokenType.NEWLINE))
                     this.nextToken();
@@ -748,7 +796,8 @@ export class Parser {
                     consumedOwnTokens = true;
                     break;
                 case TokenType.NEWLINE:
-                    node = new NewlineNode(this.currentToken);
+                    if (!semantic)
+                        node = new NewlineNode(this.currentToken);
                     break;
                 case TokenType.DISPLAY_MATH:
                     documentNode.children.length = lineStart;
@@ -761,11 +810,16 @@ export class Parser {
                     node = this.parseTable() ?? null;
                     if (node)
                         documentNode.children.length = lineStart;
-                    else
+                    else if (!semantic)
                         this.parseLineInline(documentNode);
+                    else {
+                        pendingBreak = this.parseProseLine(documentNode, pendingBreak);
+                        continue;
+                    }
                     consumedOwnTokens = true;
                     break;
             }
+            pendingBreak = undefined;
             if (node) {
                 const end = first === this.currentToken ? first.range?.end : this.currentToken.range?.start;
                 documentNode.children.push(node.range ? node : located(node, first, end));
