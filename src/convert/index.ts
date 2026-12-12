@@ -1,10 +1,13 @@
 /** @module keystroke/convert */
-import { compile, type CompileOptions } from '../index.js';
+import { fromMarkdown } from './markdown.js';
+import { toLatex } from './toLatex.js';
+import { compile, parse, type ParseOptions, type CompileOptions } from '../index.js';
 import { htmlToLatex, htmlToLatexBodyOnly, type RenderOptions as LatexOptions } from '../html/index.js';
 import { latexToHtml, type RenderOptions as HtmlOptions } from '../latex/index.js';
 
-/** Supported routes. Markdown produces a fragment. Converter defaults produce full documents. */
+/** Supported routes. Markdown to HTML produces a fragment. Converter defaults produce full documents. */
 export type ConvertOptions =
+    | { from: 'markdown'; to: 'latex'; bodyOnly?: boolean; options?: Pick<ParseOptions, 'frontMatter'> }
     | { from: 'markdown'; to: 'html'; bodyOnly?: true; options?: CompileOptions }
     | { from: 'html'; to: 'latex'; bodyOnly?: false; options?: LatexOptions }
     | { from: 'html'; to: 'latex'; bodyOnly: true; options?: never }
@@ -12,11 +15,14 @@ export type ConvertOptions =
     | { from: 'latex'; to: 'html'; bodyOnly: true; options?: Pick<HtmlOptions, 'mathDelimiters'> };
 
 /**
- * Convert using the selected direct entry point. Omit options to keep its default template.
+ * Convert between supported formats. Markdown to LaTeX preserves trusted TeX math.
  * @throws TypeError for unsupported pairs or incompatible output settings.
  */
 export function convert(input: string, route: ConvertOptions): string {
     const { from, to, bodyOnly } = route;
+    if (route.from === 'markdown' && route.to === 'latex') {
+        return toLatex(fromMarkdown(parse(input, { frontMatter: route.options?.frontMatter })), bodyOnly);
+    }
     if (route.from === 'markdown' && route.to === 'html') {
         if (bodyOnly === false) throw new TypeError('Markdown produces an HTML fragment only');
         return compile(input, route.options);

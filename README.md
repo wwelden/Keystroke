@@ -378,6 +378,7 @@ convert('# Hello', { from: 'markdown', to: 'html', options: { headingIds: true }
 | Route | Default output | Options |
 | --- | --- | --- |
 | Markdown → HTML | HTML fragment | `compile` options. Omit `bodyOnly` or set it to true. |
+| Markdown → LaTeX | Standalone article | Set `bodyOnly: true` for a fragment or `options: { frontMatter: true }` to skip leading metadata. |
 | HTML → LaTeX | Full document | `htmlToLatex` options. For `bodyOnly: true`, omit preamble options. |
 | LaTeX → HTML | Full document | `latexToHtml` options. For `bodyOnly: true`, only `mathDelimiters` applies. |
 
@@ -385,6 +386,31 @@ Set `bodyOnly` alongside `from` and `to`. Omit `options` to keep the direct
 converter’s default template. Passing even an empty options object invokes
 its custom rendering path. Unsupported pairs throw a `TypeError`. Use the
 direct imports below or the Markdown core to load only one pipeline.
+
+### Markdown to LaTeX
+
+```ts
+import { convert } from 'keystroke/convert';
+
+const source = '# Notes\n\nA **bold** claim and $x^2$.';
+const article = convert(source, { from: 'markdown', to: 'latex' });
+const fragment = convert(source, { from: 'markdown', to: 'latex', bodyOnly: true });
+```
+
+The converter walks the shared document tree directly. Standalone output
+uses the `article` class with `amsmath` and `hyperref`. Load those packages
+in the host document for fragments. **Only compile trusted input.** Prose
+is escaped, but equations supply TeX source. Use valid TeX in math blocks.
+
+- Headings map to sectioning commands. Levels five and six share
+  `subparagraph`. Bold, emphasis, scripts, quotes and list nesting are retained.
+  Lists beyond LaTeX’s depth limits flatten to text. Task items use text markers.
+- Links retain HTTP(S), mailto and relative destinations. Other schemes keep
+  the label. Images become alt text. Link titles and strike styling drop out.
+- Code fences become verbatim blocks without highlighting. A literal
+  `\end{verbatim}` in the code triggers escaped typewriter lines instead.
+- Tables become rows of text separated by vertical bars. Footnote references
+  keep their labels and omit definitions. Front matter is opt-in as above.
 
 ### HTML to LaTeX and LaTeX to HTML
 
