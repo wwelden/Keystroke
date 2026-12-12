@@ -6,9 +6,12 @@ A markdown parser and compiler written in TypeScript
 **Live demo:** https://keystroke-xi.vercel.app — type Markdown and watch the rendered output, generated HTML, token stream, and AST update as you go.
 
 Open **Under the hood** to explore the syntax tree. Each branch shows its
-direct child count, excluding spaces and newlines. Click a branch or focus
-it and press Enter or Space to toggle it. Closing the drawer preserves
-collapsed branches until the source changes.
+direct child count, excluding spaces and newlines. Use the chevron to toggle
+a branch or select a node label to highlight its Markdown in the editor.
+Both controls support Enter and Space. Moving the caret reveals the smallest
+enclosing node. On narrow screens, selecting a node closes the drawer to
+show the source. Closing the drawer preserves collapsed branches until the
+source changes.
 
 ## Features
 

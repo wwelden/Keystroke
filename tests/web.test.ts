@@ -372,7 +372,7 @@ describe('playground syntax tree (#138)', () => {
         page.parser.failOn = '';
         page.toggleHood();
         expect(page.ast.textContent).toBe('DOCUMENT document\n');
-        expect(page.ast.innerHTML).not.toContain('<button');
+        expect(page.ast.innerHTML).not.toContain('ast-toggle');
         page.type('**new**');
         expect(page.ast.innerHTML.match(/aria-expanded="true"/g)).toHaveLength(2);
         expect(page.ast.innerHTML).toContain('aria-label="BOLD **, 1 child"');
@@ -392,7 +392,7 @@ describe('playground syntax tree (#138)', () => {
                 this.expanded = value;
             },
         }));
-        rows.forEach((row, i) => Object.assign(row, { nextElementSibling: rows[i + 1] }));
+        rows.forEach((row, i) => Object.assign(row, { nextElementSibling: rows[i + 1], parentElement: row, firstElementChild: row }));
         const toggle = (i: number) => page.ast.dispatch('click', { target: { closest: () => rows[i] } });
         toggle(1);
         expect(rows.map(row => row.hidden)).toEqual([false, false, true, false]);
@@ -403,11 +403,37 @@ describe('playground syntax tree (#138)', () => {
         expect(page.ast.htmlWrites).toBe(1);
     });
 
+    test('caret finds the innermost repeated word after emoji and edits invalidate old ranges', () => {
+        const draft = '😀 same **bold *same***';
+        const page = loadPlayground({ draft });
+        page.toggleHood();
+        const rows = Array.from({ length: 7 }, (_, i) => page.el('row' + i));
+        page.ast.children = rows;
+        page.moveCaret(draft.lastIndexOf('same') + 1);
+        expect(rows[6].attributes.get('aria-current')).toBe('true');
+        page.moveCaret(draft.indexOf('*same'));
+        expect(rows[5].attributes.get('aria-current')).toBe('true');
+        expect(rows[6].attributes.has('aria-current')).toBe(false);
+        page.typeWithoutFrame('new');
+        expect(rows[5].attributes.has('aria-current')).toBe(false);
+        page.moveCaret(1);
+        expect(rows.some(row => row.attributes.has('aria-current'))).toBe(false);
+    });
+
+    test('selecting a multiline code block uses its exact delimiter range', () => {
+        const draft = '😀\n```js\na\nb\n```\nafter';
+        const page = loadPlayground({ draft });
+        page.toggleHood();
+        const button = { dataset: { index: '2' }, parentElement: page.el('block') };
+        page.ast.dispatch('click', { target: { closest: (selector: string) => selector === '.ast-source' ? button : null } });
+        expect(draft.slice(page.editor.selectionStart, page.editor.selectionEnd)).toBe('```js\na\nb\n```\n');
+    });
+
     test('deep lists keep branch controls at each depth', () => {
         const page = loadPlayground({ draft: Array.from({ length: 100 }, (_, i) => ' '.repeat(i) + '- item').join('\n') });
         page.toggleHood();
         expect(page.ast.innerHTML).toContain('data-depth="201"');
-        expect(page.ast.innerHTML.match(/<button /g)).toHaveLength(201);
+        expect(page.ast.innerHTML.match(/class="ast-toggle"/g)).toHaveLength(201);
     });
 
     const FENCE = '```\na\nb\nc\n```';
