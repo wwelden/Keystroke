@@ -1,8 +1,12 @@
 import { type ParseOptions, type CompileOptions } from '../index.js';
 import { type RenderOptions as LatexOptions } from '../html/index.js';
 import { type RenderOptions as HtmlOptions } from '../latex/index.js';
-/** Supported routes. Markdown to HTML produces a fragment. Converter defaults produce full documents. */
+/** Supported routes. HTML to Markdown returns editable text. Markdown to HTML produces a fragment. */
 export type ConvertOptions = {
+    from: 'html';
+    to: 'markdown';
+    bodyOnly?: never;
+} | {
     from: 'markdown';
     to: 'latex';
     bodyOnly?: boolean;

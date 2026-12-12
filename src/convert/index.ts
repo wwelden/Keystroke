@@ -1,12 +1,15 @@
 /** @module keystroke/convert */
+import { fromHtml } from './html.js';
+import { toMarkdown } from './toMarkdown.js';
 import { fromMarkdown } from './markdown.js';
 import { toLatex } from './toLatex.js';
 import { compile, parse, type ParseOptions, type CompileOptions } from '../index.js';
-import { htmlToLatex, htmlToLatexBodyOnly, type RenderOptions as LatexOptions } from '../html/index.js';
+import { Lexer as HtmlLexer, Parser as HtmlParser, htmlToLatex, htmlToLatexBodyOnly, type RenderOptions as LatexOptions } from '../html/index.js';
 import { latexToHtml, type RenderOptions as HtmlOptions } from '../latex/index.js';
 
-/** Supported routes. Markdown to HTML produces a fragment. Converter defaults produce full documents. */
+/** Supported routes. HTML to Markdown returns editable text. Markdown to HTML produces a fragment. */
 export type ConvertOptions =
+    | { from: 'html'; to: 'markdown'; bodyOnly?: never }
     | { from: 'markdown'; to: 'latex'; bodyOnly?: boolean; options?: Pick<ParseOptions, 'frontMatter'> }
     | { from: 'markdown'; to: 'html'; bodyOnly?: true; options?: CompileOptions }
     | { from: 'html'; to: 'latex'; bodyOnly?: false; options?: LatexOptions }
@@ -20,6 +23,10 @@ export type ConvertOptions =
  */
 export function convert(input: string, route: ConvertOptions): string {
     const { from, to, bodyOnly } = route;
+    if (route.from === 'html' && route.to === 'markdown') {
+        const parser = new HtmlParser(new HtmlLexer(input), 'markdown');
+        return toMarkdown(fromHtml(parser.parseDocument()));
+    }
     if (route.from === 'markdown' && route.to === 'latex') {
         return toLatex(fromMarkdown(parse(input, { frontMatter: route.options?.frontMatter })), bodyOnly);
     }

@@ -30,8 +30,9 @@ apply its own escaping and URL policy.
   footnote definitions, HTML attributes, table alignment, LaTeX comments,
   preamble and listing options. The shared tree is a projection for conversion.
 - Markdown images keep their alt text and URL. A footnote reference becomes
-  literal label text. The HTML parser may discard unsupported elements before
-  conversion. The adapters cannot recover discarded input.
+  literal label text. HTML import for Markdown retains images, link titles and
+  whitespace between inline elements. The default HTML parser omits images
+  for compatibility with the LaTeX converter. The adapters cannot recover discarded input.
 - Markdown inline math reconstructs script markers with `^` and `_`.
   Display math and code preserve the bodies supplied by each parser,
   including any trailing newlines. The adapters do not evaluate formulas.

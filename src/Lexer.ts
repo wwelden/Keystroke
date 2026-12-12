@@ -416,7 +416,7 @@ export class Lexer {
                     if (fence) return fence;
                 }
                 let backtickCount = 1;
-                while (this.peekChar() === '`' && backtickCount < 3) {
+                while (this.peekChar() === '`') {
                     this.readChar();
                     backtickCount++;
                 }

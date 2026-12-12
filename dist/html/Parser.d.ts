@@ -1,13 +1,14 @@
 import { Lexer } from "./Lexer.js";
 import { DocumentNode } from "./Ast.js";
 export declare class Parser {
+    private readonly target;
     private lexer;
     private curToken;
     private peekToken;
     private errors;
     private preDepth;
     private openElements;
-    constructor(lexer: Lexer);
+    constructor(lexer: Lexer, target?: 'latex' | 'markdown');
     private nextToken;
     getErrors(): string[];
     private peekError;
