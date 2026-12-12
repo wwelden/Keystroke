@@ -1,3 +1,4 @@
+import { indexHeadings } from './Headings.js';
 import { MathNode, SuperscriptNode, SubscriptNode } from './Ast.js';
 import { TokenType } from './Token.js';
 function escapeHtml(text) {
@@ -8,7 +9,14 @@ export class Renderer {
         this.options = options;
     }
     render(node) {
-        return this.renderNode(node);
+        const headings = this.options.headingIds || this.options.headingAnchors ? indexHeadings(node) : undefined;
+        return new RenderSession(this.options, headings).renderNode(node);
+    }
+}
+class RenderSession {
+    constructor(options, headings) {
+        this.options = options;
+        this.headings = headings;
     }
     renderNode(node, inLinkLabel = false) {
         // The runtime discriminator selects the callback for this node class.
@@ -27,8 +35,8 @@ export class Renderer {
                 const [header, ...rows] = node.children;
                 if (!header)
                     return '<table></table>\n';
-                const body = rows.length ? `<tbody>\n${rows.map(row => this.render(row)).join('')}</tbody>\n` : '';
-                return `<table>\n<thead>\n${this.render(header)}</thead>\n${body}</table>\n`;
+                const body = rows.length ? `<tbody>\n${rows.map(row => this.renderNode(row)).join('')}</tbody>\n` : '';
+                return `<table>\n<thead>\n${this.renderNode(header)}</thead>\n${body}</table>\n`;
             }
             case TokenType.TABLE_ROW:
                 return `<tr>${this.renderChildren(node)}</tr>\n`;
@@ -38,8 +46,6 @@ export class Renderer {
                 const align = cell.alignment ? ` align="${cell.alignment}"` : '';
                 return `<${tag}${align}>${this.renderChildren(cell)}</${tag}>`;
             }
-            case TokenType.HEADER1:
-                return `<h1>${this.renderChildren(node).trim()}</h1>\n`;
             case TokenType.PARAGRAPH:
                 return `${node.value || ""}`;
             case TokenType.UNORDERED_LIST:
@@ -53,10 +59,10 @@ export class Renderer {
                 let label = '', nested = '';
                 for (const child of node.children) {
                     if (child.type === TokenType.ORDERED_LIST || child.type === TokenType.UNORDERED_LIST) {
-                        nested += this.render(child);
+                        nested += this.renderNode(child);
                     }
                     else {
-                        label += this.render(child);
+                        label += this.renderNode(child);
                     }
                 }
                 return `<li><label><input type="checkbox"${checked}>${label}</label>${nested}</li>\n`;
@@ -121,7 +127,7 @@ export class Renderer {
                 if (!notes?.length)
                     return body;
                 return body + '<section class="footnotes" aria-label="Footnotes">\n<ol>\n' +
-                    notes.map(note => this.render(note)).join('') + '</ol>\n</section>\n';
+                    notes.map(note => this.renderNode(note)).join('') + '</ol>\n</section>\n';
             }
             case TokenType.ITALIC:
                 return `<i>${this.renderChildren(node)}</i>`;
@@ -129,16 +135,20 @@ export class Renderer {
                 return `<s>${this.renderChildren(node)}</s>`;
             case TokenType.BOLD:
                 return `<b>${this.renderChildren(node)}</b>`;
+            case TokenType.HEADER1:
             case TokenType.HEADER2:
-                return `<h2>${this.renderChildren(node).trim()}</h2>\n`;
             case TokenType.HEADER3:
-                return `<h3>${this.renderChildren(node).trim()}</h3>\n`;
             case TokenType.HEADER4:
-                return `<h4>${this.renderChildren(node).trim()}</h4>\n`;
             case TokenType.HEADER5:
-                return `<h5>${this.renderChildren(node).trim()}</h5>\n`;
-            case TokenType.HEADER6:
-                return `<h6>${this.renderChildren(node).trim()}</h6>\n`;
+            case TokenType.HEADER6: {
+                const tag = 'h' + node.type.slice(-1);
+                const entry = this.headings?.get(node);
+                const id = entry ? ` id="${entry.target}"` : '';
+                const anchor = entry && this.options.headingAnchors
+                    ? ` <a href="#${entry.target}" aria-label="Permalink to ${escapeHtml(entry.label || entry.target)}">#</a>`
+                    : '';
+                return `<${tag}${id}>${this.renderChildren(node).trim()}${anchor}</${tag}>\n`;
+            }
             case TokenType.ORDERED_LIST: {
                 // The list's value is its first marker, e.g. `3.`.
                 const start = parseInt(node.value, 10);
@@ -182,7 +192,7 @@ export class Renderer {
         const children = node.children;
         let html = "";
         for (let i = 0; i < children.length; i++) {
-            html += this.render(children[i]);
+            html += this.renderNode(children[i]);
             if (children[i].type !== TokenType.HORIZONTAL_RULE)
                 continue;
             // A rule ends its own line, like a heading: the rest of that line,

@@ -484,5 +484,6 @@ it('loads the committed browser bundle and compiles Markdown without a module lo
     runInNewContext(bundle, { window });
     const markdown = '# Hello\n***world*** and ![photo](a.png)';
     expect(window.Keystroke.analyze("**open").diagnostics[0].range.end.offset).toBe(2);
+    expect(window.Keystroke.outline(window.Keystroke.parse(markdown))[0].target).toBe('hello');
     expect(window.Keystroke.compile(markdown)).toBe(compile(markdown));
 });

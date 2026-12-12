@@ -12,6 +12,7 @@ export { Parser } from './Parser.js';
 export { Renderer } from './Renderer.js';
 export { Token, TokenType } from './Token.js';
 export * from './Ast.js';
+export { outline } from './Headings.js';
 export function analyze(markdown, options) {
     const parser = new Parser(new Lexer(markdown, undefined, options));
     const ast = parser.parse();

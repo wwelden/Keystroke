@@ -158,6 +158,44 @@ const html = render(ast);
 > Only render Markdown you trust, or sanitize the HTML (for example with
 > DOMPurify) before inserting it into a page.
 
+### Heading IDs, permalinks and a table of contents
+
+Pass `{ headingIds: true }` to `compile` or `render` to add IDs. Use
+`{ headingAnchors: true }` to include IDs and a labeled permalink after
+each heading. Both options default to off.
+
+`outline(ast)` returns a flat array of `{ level, label, target }` in document
+order. The target is the ID without the leading `#`. Labels come from inline
+text, including link labels and image descriptions. IDs use lowercase NFC
+Unicode, with punctuation and whitespace replaced by hyphens. Empty IDs
+become `section`. Collisions get suffixes starting at `-2`. Footnote IDs are
+reserved. The same rules apply on every render of the document.
+
+This example fills a `<nav aria-label="Table of contents"><ol></ol></nav>`
+and renders a trusted Markdown document into an `<article>`.
+
+```js
+import { outline, parse, render } from 'keystroke';
+
+const ast = parse(markdown);
+document.querySelector('article').innerHTML = render(ast, { headingAnchors: true });
+const list = document.querySelector('nav ol');
+for (const { level, label, target } of outline(ast, { minDepth: 2, maxDepth: 4 })) {
+  const item = document.createElement('li');
+  item.dataset.level = String(level);
+  const link = document.createElement('a');
+  link.href = '#' + target;
+  link.textContent = label || target;
+  item.append(link);
+  list.append(item);
+}
+```
+
+Depth limits are inclusive and default to 1 through 6. Filtering happens
+after assigning IDs. Skipped levels stay as written, with no placeholder
+entries. Custom heading renderers should delegate to `renderDefault()` to
+keep the built-in IDs and permalinks.
+
 ### Custom HTML rendering
 
 Pass `{ renderers }` to `compile` or `render` to customize one call. Keys match
