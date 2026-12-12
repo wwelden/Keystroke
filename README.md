@@ -141,13 +141,14 @@ total padding above 10,000 cells.
 
 ## Installing
 
-Keystroke is not on npm yet. Install a tagged release straight from GitHub:
+The unscoped npm package `keystroke` belongs to a different project.
+Install this project from GitHub using a release tag or a pinned commit:
 
 ```bash
-bun add github:wwelden/Keystroke#v1.1.0
+bun add github:wwelden/Keystroke#2c4a43b604c352cb5f9c21c758f5460282bb28f9
 ```
 
-Pin a tag (not a branch) so installs are reproducible. The package name is
+The GitHub package name is
 `keystroke`, so imports use `keystroke`, `keystroke/html` and `keystroke/latex`.
 The built JavaScript and type declarations are committed in `dist/`, so a GitHub
 install needs no build step and no `trustedDependencies` entry.
@@ -480,7 +481,6 @@ the playground compiler, rebuild and commit `public/js/keystroke.js` with Bun 1.
 
 ## Releasing
 
-1. Bump `version` in `package.json` (and `package-lock.json`, for example with
-   `npm install --package-lock-only`), run `bun run build`, and merge to `main`.
-2. Tag the merge commit, for example `git tag v1.1.0 && git push origin v1.1.0`.
-3. Consumers update with `bun add github:wwelden/Keystroke#v1.1.0`.
+Run `bun run release:plan` to preview the next version and release notes.
+See the [release guide](docs/releases.md) for the review process, npm
+permissions, dry run and recovery steps.
