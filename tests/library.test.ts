@@ -80,8 +80,8 @@ describe('package.json', () => {
                 : Object.values(target).map(file => [subpath, file] as [string, string])
         );
 
-    it('exposes the core entry and the html/latex converters as subpaths', () => {
-        expect(Object.keys(pkg.exports)).toEqual(['.', './html', './latex', './package.json']);
+    it('exposes the core entry and the direct and unified converters as subpaths', () => {
+        expect(Object.keys(pkg.exports)).toEqual(['.', './html', './latex', './convert', './package.json']);
         expect(pkg.type).toBe('module');
         expect(pkg.sideEffects).toBe(false);
         expect(pkg.main).toBe(pkg.exports['.'].default);
@@ -147,7 +147,15 @@ describe('browser safety', () => {
         ['core', 'src/index.ts', 'dist/index.js'],
         ['html', 'src/html/index.ts', 'dist/html/index.js'],
         ['latex', 'src/latex/index.ts', 'dist/latex/index.js'],
+        ['convert', 'src/convert/index.ts', 'dist/convert/index.js'],
     ];
+
+    it.each(['src/index.ts', 'dist/index.js'])('%s excludes converter modules', entry => {
+        const { files } = importGraph(path.join(ROOT, entry));
+        for (const file of files) {
+            expect(['convert', 'html', 'latex']).not.toContain(path.relative(ROOT, file).split(path.sep)[1]);
+        }
+    });
 
     describe.each(entries)('%s entry', (_name, source, built) => {
         it.each([source, built])('%s imports nothing outside the package (no fs, path, ...)', entry => {

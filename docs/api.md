@@ -5,6 +5,23 @@ Choose an import path to browse the functions, classes and types for each conver
 - {@link keystroke} converts Markdown to HTML.
 - {@link keystroke/html} converts HTML to LaTeX.
 - {@link keystroke/latex} converts LaTeX to HTML.
+- {@link keystroke/convert} selects among these routes per call.
+
+## Select a conversion
+
+{@link keystroke/convert!convert} takes a {@link keystroke/convert!ConvertOptions}
+object. Markdown produces an HTML fragment. HTML to LaTeX and LaTeX to HTML
+use full documents by default. Set `bodyOnly` on the route for a fragment.
+
+```ts
+import { convert } from 'keystroke/convert';
+
+const body = convert('<b>Hello</b>', { from: 'html', to: 'latex', bodyOnly: true });
+const html = convert(body, { from: 'latex', to: 'html', options: { title: 'Greeting' } });
+```
+
+Omit `options` for the direct converter’s default template. Unsupported
+pairs throw a `TypeError`.
 
 ## Parse once and render twice
 

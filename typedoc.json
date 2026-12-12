@@ -1,6 +1,6 @@
 {
   "name": "Keystroke API",
-  "entryPoints": ["src/index.ts", "src/html/index.ts", "src/latex/index.ts"],
+  "entryPoints": ["src/index.ts", "src/html/index.ts", "src/latex/index.ts", "src/convert/index.ts"],
   "tsconfig": "tsconfig.build.json",
   "out": "public/api",
   "readme": "docs/api.md",
