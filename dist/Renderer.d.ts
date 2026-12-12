@@ -49,6 +49,10 @@ export type RendererOverrides = {
     [K in keyof RenderNodeMap]?: (context: RenderContext<RenderNodeMap[K]>) => string;
 };
 export interface RenderOptions {
+    /** Add stable IDs derived from heading text. */
+    headingIds?: boolean;
+    /** Append an accessible permalink to each heading. Implies headingIds. */
+    headingAnchors?: boolean;
     /** Callback results are trusted HTML. */
     renderers?: RendererOverrides;
 }
@@ -56,8 +60,5 @@ export declare class Renderer {
     private readonly options;
     constructor(options?: RenderOptions);
     render(node: MarkdownNode): string;
-    private renderNode;
-    private renderDefault;
-    private renderChildren;
 }
 export {};

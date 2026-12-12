@@ -15,6 +15,7 @@ export { Renderer, type RenderOptions, type RendererOverrides, type RenderContex
 export { Token, TokenType } from './Token.js';
 export type { SourcePosition, SourceRange } from './Token.js';
 export * from './Ast.js';
+export { outline, type OutlineEntry, type OutlineOptions } from './Headings.js';
 
 export interface AnalysisResult {
     ast: DocumentNode;
