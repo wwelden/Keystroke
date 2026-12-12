@@ -36,10 +36,10 @@ function adapt(node) {
     }
     if (node instanceof M.MathNode) {
         const value = node.text || node.children.map(child => {
-            if (child instanceof M.SuperscriptNode)
-                return '^' + child.text;
-            if (child instanceof M.SubscriptNode)
-                return '_' + child.text;
+            if (child instanceof M.SuperscriptNode || child instanceof M.SubscriptNode) {
+                const marker = child instanceof M.SuperscriptNode ? '^' : '_';
+                return marker + (child.text.length > 1 ? '{' + child.text + '}' : child.text);
+            }
             return child.value;
         }).join('');
         return { kind: 'math', value };

@@ -1,13 +1,18 @@
 /** @module keystroke/convert */
-import { compile } from '../index.js';
+import { fromMarkdown } from './markdown.js';
+import { toLatex } from './toLatex.js';
+import { compile, parse } from '../index.js';
 import { htmlToLatex, htmlToLatexBodyOnly } from '../html/index.js';
 import { latexToHtml } from '../latex/index.js';
 /**
- * Convert using the selected direct entry point. Omit options to keep its default template.
+ * Convert between supported formats. Markdown to LaTeX preserves trusted TeX math.
  * @throws TypeError for unsupported pairs or incompatible output settings.
  */
 export function convert(input, route) {
     const { from, to, bodyOnly } = route;
+    if (route.from === 'markdown' && route.to === 'latex') {
+        return toLatex(fromMarkdown(parse(input, { frontMatter: route.options?.frontMatter })), bodyOnly);
+    }
     if (route.from === 'markdown' && route.to === 'html') {
         if (bodyOnly === false)
             throw new TypeError('Markdown produces an HTML fragment only');
