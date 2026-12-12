@@ -1,3 +1,4 @@
+import type * as Ast from './Ast.js';
 import { DocumentNode, FootnoteNode, FootnoteReferenceNode } from './Ast.js';
 import { TableCellNode, MarkdownNode, ImageNode, LinkNode, CodeBlockNode, MathNode, SuperscriptNode, SubscriptNode } from './Ast.js';
 import { TokenType } from './Token.js';
@@ -6,8 +7,77 @@ function escapeHtml(text: string): string {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+interface RenderNodeMap {
+    DOCUMENT: DocumentNode;
+    HEADER1: Ast.Header1Node;
+    HEADER2: Ast.Header2Node;
+    HEADER3: Ast.Header3Node;
+    HEADER4: Ast.Header4Node;
+    HEADER5: Ast.Header5Node;
+    HEADER6: Ast.Header6Node;
+    PARAGRAPH: Ast.ParagraphNode;
+    ORDERED_LIST: Ast.ListNode;
+    UNORDERED_LIST: Ast.ListNode;
+    LIST_ITEM: Ast.ListItemNode;
+    CHECKLIST: Ast.ChecklistNode;
+    CHECKLIST_CHECKED: Ast.ChecklistCheckedNode;
+    BLOCKQUOTE: Ast.BlockquoteNode;
+    HORIZONTAL_RULE: Ast.HorizontalRuleNode;
+    TEXT: Ast.TextNode;
+    INLINE_CODE: Ast.InlineCodeNode;
+    CODE_BLOCK: CodeBlockNode;
+    LINK: LinkNode;
+    IMAGE: ImageNode;
+    ITALIC: Ast.ItalicNode;
+    STRIKETHROUGH: Ast.StrikethroughNode;
+    BOLD: Ast.BoldNode;
+    SPACE: Ast.SpaceNode;
+    TAB: Ast.TabNode;
+    NEWLINE: Ast.NewlineNode;
+    DISPLAY_MATH: Ast.DisplayMathNode;
+    MATH: MathNode;
+    SUPERSCRIPT: SuperscriptNode;
+    SUBSCRIPT: SubscriptNode;
+    TABLE: Ast.TableNode;
+    TABLE_ROW: Ast.TableRowNode;
+    TABLE_CELL: TableCellNode;
+    FOOTNOTE: FootnoteNode;
+    FOOTNOTE_REFERENCE: FootnoteReferenceNode;
+}
+
+export interface RenderContext<T extends MarkdownNode> {
+    node: T;
+    /** Render child nodes with this invocation's overrides. */
+    renderChildren(): string;
+    /** Use the built-in renderer for this node, retaining overrides below it. */
+    renderDefault(): string;
+}
+
+export type RendererOverrides = {
+    [K in keyof RenderNodeMap]?: (context: RenderContext<RenderNodeMap[K]>) => string;
+};
+
+export interface RenderOptions {
+    /** Callback results are trusted HTML. */
+    renderers?: RendererOverrides;
+}
+
 export class Renderer {
+    constructor(private readonly options: RenderOptions = {}) {}
+
     render(node: MarkdownNode): string {
+        // The runtime discriminator selects the callback for this node class.
+        const override = this.options.renderers?.[node.type as keyof RenderNodeMap] as
+            ((context: RenderContext<MarkdownNode>) => string) | undefined;
+        if (!override) return this.renderDefault(node);
+        return override({
+            node,
+            renderChildren: () => this.renderChildren(node),
+            renderDefault: () => this.renderDefault(node),
+        });
+    }
+
+    private renderDefault(node: MarkdownNode): string {
         switch (node.type) {
             case TokenType.TABLE: {
                 const [header, ...rows] = node.children;
@@ -75,9 +145,7 @@ export class Renderer {
             }
             case TokenType.LINK: {
                 const link = node as LinkNode;
-                const label = node.children.length
-                    ? node.children.map(child => child.type === TokenType.TEXT ? escapeHtml(child.value) : this.render(child)).join('')
-                    : escapeHtml(link.text);
+                const label = this.renderChildren(link);
                 const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(link.url.replace(/[\x00-\x20]/g, ''));
                 if (scheme && !/^(https?|mailto)$/i.test(scheme[1])) return label;
                 const title = link.title === undefined ? '' : ` title="${escapeHtml(link.title)}"`;
@@ -155,6 +223,14 @@ export class Renderer {
     }
 
     private renderChildren(node: MarkdownNode): string {
+        // Plain links store their label as text. Linked images also carry
+        // child nodes, whose surrounding text must stay HTML-escaped.
+        if (node.type === TokenType.LINK) {
+            if (!node.children.length) return escapeHtml((node as LinkNode).text);
+            return node.children.map(child =>
+                child.type === TokenType.TEXT ? escapeHtml(child.value) : this.render(child)
+            ).join('');
+        }
         // Don't join with spaces - let the actual Space nodes handle spacing
         const children = node.children;
         let html = "";

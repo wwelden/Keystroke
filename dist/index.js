@@ -20,12 +20,11 @@ export function analyze(markdown, options) {
 export function parse(markdown, options) {
     return new Parser(new Lexer(markdown, undefined, options)).parse();
 }
-/** Renders a Markdown AST (or any node within one) to an HTML string. */
-export function render(ast) {
-    return new Renderer().render(ast);
+export function render(ast, options) {
+    return new Renderer(options).render(ast);
 }
 export function compile(markdown, options) {
-    return render(parse(markdown, options));
+    return render(parse(markdown, options), options);
 }
 export function tokenize(markdown, options) {
     const lexer = new Lexer(markdown, undefined, options);

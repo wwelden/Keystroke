@@ -158,6 +158,32 @@ const html = render(ast);
 > Only render Markdown you trust, or sanitize the HTML (for example with
 > DOMPurify) before inserting it into a page.
 
+### Custom HTML rendering
+
+Pass `{ renderers }` to `compile` or `render` to customize one call. Keys match
+the AST's `TokenType` values. TypeScript infers the node class from the key.
+
+```ts
+import { compile, type RendererOverrides } from 'keystroke';
+
+const renderers: RendererOverrides = {
+  BOLD: ({ renderChildren }) => `<strong>${renderChildren()}</strong>`,
+  CODE_BLOCK: ({ node, renderDefault }) =>
+    node.language === 'ts' ? `<figure>${renderDefault()}</figure>` : renderDefault(),
+};
+
+compile('**Important**', { renderers }); // <strong>Important</strong>
+```
+
+`renderChildren()` renders the current node's children, or the label of a link.
+`renderDefault()` delegates only the current node to the built-in renderer.
+Both keep descendant overrides active. Return an empty string to omit a node.
+
+**Callbacks return trusted HTML.** Keystroke inserts the result verbatim.
+Escape untrusted values and validate URLs if you build your own links.
+Delegating to the default link renderer preserves its URL checks. The renderer
+still allows raw HTML in prose, so sanitize the final output for untrusted input.
+
 ### Optional front matter
 
 Pass `{ frontMatter: true }` to `parse`, `analyze`, `compile` or `tokenize`.
