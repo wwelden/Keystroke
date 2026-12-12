@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Keystroke — a Markdown compiler in TypeScript</title>
-    <meta name="description" content="Live playground for Keystroke, a hand-written Markdown lexer, parser, and HTML renderer written in TypeScript.">
+    <title>Keystroke — Markdown, HTML and LaTeX playground</title>
+    <meta name="description" content="Convert between Markdown, HTML and LaTeX in your browser with Keystroke.">
     <meta name="color-scheme" content="light dark">
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -29,7 +29,19 @@
     <header class="mast">
         <div class="title">
             <h1>Keystroke</h1>
-            <p>Markdown, set in type by a compiler written by hand.</p>
+            <div class="formats" role="group" aria-label="Conversion">
+                <select id="input-format" aria-label="Input format">
+                    <option value="markdown">Markdown</option>
+                    <option value="html">HTML</option>
+                    <option value="latex">LaTeX</option>
+                </select>
+                <span aria-hidden="true">→</span>
+                <select id="output-format" aria-label="Output format">
+                    <option value="markdown" disabled>Markdown</option>
+                    <option value="html" selected>HTML</option>
+                    <option value="latex">LaTeX</option>
+                </select>
+            </div>
         </div>
         <nav class="mast-nav" aria-label="Playground">
             <div class="seg" role="group" aria-label="Layout">
@@ -64,6 +76,8 @@
         </section>
         <section class="sheet proof" id="proof" aria-labelledby="proof-label">
             <div class="label"><span id="proof-label">Proof</span><em id="page-count"></em></div>
+            <p id="conversion-error" role="alert" hidden></p>
+            <pre id="source-output" tabindex="0" aria-labelledby="proof-label" hidden></pre>
             <iframe id="preview" sandbox="allow-same-origin" title="Rendered output"></iframe>
         </section>
     </main>

@@ -122,7 +122,16 @@ button, select { font: inherit; color: inherit; }
     font-weight: 500;
     letter-spacing: -.01em;
 }
-.title p { margin: 0; font-family: var(--serif); font-size: 15px; color: var(--ink-2); }
+.formats { display: flex; align-items: center; gap: 8px; color: var(--accent); }
+.formats select {
+    padding: 6px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--sheet);
+    cursor: pointer;
+}
 
 .mast-nav { display: flex; flex-shrink: 0; align-items: center; gap: 6px; }
 
@@ -311,6 +320,17 @@ body.keyboard .manuscript:focus-within { box-shadow: 0 0 0 2px var(--accent), 0 
 .manuscript { position: relative; }
 body.keyboard .manuscript:focus-within .editor-hint { opacity: 1; }
 
+#source-output {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 0;
+    padding: 18px 28px;
+    font: 14.5px/1.75 var(--mono);
+}
+#conversion-error { padding: 0 28px; color: var(--accent); overflow-wrap: anywhere; }
 .proof iframe { flex: 1; width: 100%; border: 0; background: var(--sheet); }
 
 /* ── Under the hood drawer ────────────────────────────────── */
@@ -532,13 +552,13 @@ body.cheat-open .cheat { opacity: 1; transform: none; visibility: visible; trans
 /* ── Narrow screens: one sheet at a time ──────────────────── */
 
 @media (max-width: 1100px) {
-    .title p { display: none; }
+    .mast { flex-wrap: wrap; gap: 10px; }
 }
 
 @media (max-width: 860px) {
     .mast { position: relative; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; }
     .title { flex-direction: column; gap: 2px; }
-    .title p { display: block; padding-right: 48px; }
+    .formats select { font-size: 16px; }
     .mast-nav { flex-wrap: wrap; flex-shrink: 1; }
     .theme { position: absolute; top: 14px; right: 16px; width: 40px; height: 40px; margin: 0; }
     .seg [data-mode="both"] { display: none; }

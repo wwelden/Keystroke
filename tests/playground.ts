@@ -123,6 +123,7 @@ export function loadPlayground(options: {
     const media = { matches: false, addEventListener() {} };
 
     let focused: FakeElement | null = null;
+    const listeners = new Map<string, Listener[]>();
     const parser = { failOn: options.failParseOf, analyses: 0 };
     const analyze = (md: string) => {
         parser.analyses++;
@@ -139,8 +140,13 @@ export function loadPlayground(options: {
         return Keystroke.parse(md);
     };
 
+    const convert = (source: string, route: Parameters<typeof Keystroke.convert>[1]) => {
+        if (source === parser.failOn) throw new Error('<b>conversion failed</b>');
+        return Keystroke.convert(source, route);
+    };
+    byId('output-format').options = ['markdown', 'html', 'latex'].map(value => ({ value }));
     vm.runInNewContext(readFileSync(APP_JS, 'utf8'), {
-        Keystroke: { ...Keystroke, parse, analyze, profileAnalysis },
+        Keystroke: { ...Keystroke, parse, analyze, profileAnalysis, convert },
         localStorage: storage,
         document: {
             documentElement: new FakeElement(),
@@ -149,7 +155,9 @@ export function loadPlayground(options: {
             createTreeWalker: () => ({ nextNode: () => null }),
             getElementById: byId,
             querySelectorAll: () => [],
-            addEventListener() {},
+            addEventListener(type: string, listener: Listener) {
+                listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+            },
             execCommand: () => false,
         },
         NodeFilter: { SHOW_TEXT: 4 },
@@ -167,6 +175,14 @@ export function loadPlayground(options: {
     return {
         editor,
         storage,
+        changeFormat(side: 'input' | 'output', value: string) {
+            const select = byId(side + '-format');
+            select.value = value;
+            select.dispatch('change');
+        },
+        keydown(event: object) {
+            for (const listener of listeners.get('keydown') ?? []) listener(event);
+        },
         moveCaret(offset: number) {
             focused = editor;
             editor.setSelectionRange(offset, offset);

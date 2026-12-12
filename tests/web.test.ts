@@ -560,6 +560,7 @@ it('loads the committed browser bundle and compiles Markdown without a module lo
         ...window.Keystroke.analyze(markdown), lexerMs: 0,
     });
     expect(window.Keystroke.compile(markdown)).toBe(compile(markdown));
+    expect(window.Keystroke.convert('<h1>Hello</h1>', { from: 'html', to: 'markdown' })).toBe('# Hello');
 });
 
 describe('live Markdown warnings', () => {
