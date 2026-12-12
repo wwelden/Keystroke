@@ -183,10 +183,15 @@ const html = render(ast);
 | `DocumentNode`, `Header1Node`, `BoldNode`, `LinkNode`, ... | AST node classes (all of `src/Ast.ts`), for `instanceof` checks. |
 | `compileMarkdown` | Deprecated alias of `compile`. |
 
-> **Security:** the renderer does not sanitize its input yet. Raw HTML in prose
-> and math can still pass through to the output.
-> Only render Markdown you trust, or sanitize the HTML (for example with
-> DOMPurify) before inserting it into a page.
+**v2 output change.** The default Markdown renderer displays raw tags and
+entity spellings as literal text in prose and math. Write `&` to display an
+ampersand. Replace inline HTML formatting with Markdown. Heading IDs can
+change when a heading contains tags or entities. Links accept relative URLs,
+HTTP(S) and mailto. Other schemes leave the label as text. Images accept
+relative URLs and HTTP(S).
+
+Custom renderer callbacks still return trusted HTML. Sanitize the final
+output before inserting it into a page when using untrusted content.
 
 ### Heading IDs, permalinks and a table of contents
 
@@ -196,9 +201,8 @@ each heading. Both options default to off.
 
 `outline(ast)` returns a flat array of `{ level, label, target }` in document
 order. The target is the ID without the leading `#`. Labels come from inline
-text, including link labels and image descriptions. Inline HTML tags are
-omitted and the HTML lexer's supported entities are decoded. Code, link
-labels and image descriptions retain their literal text. IDs use lowercase NFC
+text, including link labels and image descriptions. Tags and entity
+spellings retain their literal text. IDs use lowercase NFC
 Unicode, with punctuation and whitespace replaced by hyphens. Empty IDs
 become `section`. Collisions get suffixes starting at `-2`. Footnote IDs are
 reserved. The same rules apply on every render of the document.
@@ -251,8 +255,8 @@ Both keep descendant overrides active. Return an empty string to omit a node.
 
 **Callbacks return trusted HTML.** Keystroke inserts the result verbatim.
 Escape untrusted values and validate URLs if you build your own links.
-Delegating to the default link renderer preserves its URL checks. The renderer
-still allows raw HTML in prose, so sanitize the final output for untrusted input.
+Delegating to the default link renderer preserves its URL checks. Sanitize
+the final output for untrusted input.
 
 ### Optional front matter
 
@@ -418,6 +422,8 @@ The report separates exact matches from single-paragraph formatting variants
 so a new pass cannot hide a regression elsewhere. After reviewing changes, run
 `bun run commonmark --update` and commit the [baseline](tests/commonmark/baseline.json)
 to protect new passes. Bare HTTP(S) autolinks intentionally differ from CommonMark example 611.
+Escaping raw HTML intentionally changes examples 168, 613, 614, 617, 623 and
+627–630. Escaping apostrophes changes the spelling of example 650.
 Math and checklists have separate Jest tests.
 
 The [property tests](tests/properties.test.ts) run 150 generated inputs per

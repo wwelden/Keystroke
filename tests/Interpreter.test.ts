@@ -64,7 +64,7 @@ describe('Markdown Interpreter', () => {
         ['`x\\` end', '<code>x\\</code> end'],
         ['![alt](https://example.org/p.png "use ) here")', '<img src="https://example.org/p.png" alt="alt" title="use ) here">'],
         ['![unclosed', '![unclosed'],
-        ['![a](img.png "missing)', '![a](img.png "missing)'],
+        ['![a](img.png "missing)', '![a](img.png &quot;missing)'],
         ['![a](photo.png) [link](page)', '<img src="photo.png" alt="a"> <a href="page">link</a>'],
         ['![alt](photo.png)', '<img src="photo.png" alt="alt">'],
         ['![](a(b).png)', '<img src="a(b).png" alt="">'],
@@ -567,7 +567,7 @@ describe('Markdown Interpreter', () => {
     describe('Block markers only at line start', () => {
         it.each([
             ['C# is great', 'C# is great'],
-            ['a > b', 'a > b'],
+            ['a > b', 'a &gt; b'],
             ['well-known term', 'well-known term'],
             ['x - y', 'x - y'],
             ['a --- b', 'a --- b'],
