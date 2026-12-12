@@ -52,6 +52,22 @@ export class ParagraphNode extends MarkdownNode {
         this.text = text;
     }
 }
+export class TableNode extends MarkdownNode {
+    constructor() { super(TokenType.TABLE, ''); }
+}
+export class TableRowNode extends MarkdownNode {
+    constructor(header) {
+        super(TokenType.TABLE_ROW, '');
+        this.header = header;
+    }
+}
+export class TableCellNode extends MarkdownNode {
+    constructor(header, alignment) {
+        super(TokenType.TABLE_CELL, '');
+        this.header = header;
+        this.alignment = alignment;
+    }
+}
 export class ListNode extends MarkdownNode {
     constructor(token, ordered, items = []) {
         super(token.type, token.literal);

@@ -1,3 +1,4 @@
+import { alignments, CellSource, splitRow } from "./Table.js";
 import { Lexer } from "./Lexer.js";
 import { SourcePosition, SourceRange, Token, TokenType } from "./Token.js";
 import {
@@ -9,6 +10,7 @@ import {
     Header4Node,
     Header5Node,
     Header6Node,
+    TableNode, TableRowNode, TableCellNode, TableAlignment,
     ListNode,
     ListItemNode,
     ListRelatedNode,
@@ -606,6 +608,65 @@ export class Parser {
         return new CodeBlockNode(this.currentToken, this.currentToken.literal, this.currentToken.language);
     }
 
+    private consumeTableLine(): SourcePosition | undefined {
+        while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
+            this.nextToken();
+        }
+        const end = this.currentToken.range?.start;
+        if (this.currentTokenIs(TokenType.NEWLINE)) this.nextToken();
+        return end;
+    }
+
+    private tableRow(cells: CellSource[], columns: TableAlignment[], header: boolean): TableRowNode {
+        const start = this.currentToken.range!.start;
+        const end = this.consumeTableLine()!;
+        const row = new TableRowNode(header);
+        row.range = { start, end };
+        for (let i = 0; i < columns.length; i++) {
+            const cell = new TableCellNode(header, columns[i]);
+            const source = cells[i];
+            const position = source ? advance(start, source.offset) : end;
+            const text = source?.text ?? '';
+            cell.range = { start: position, end: advance(position, text.length) };
+            if (text) {
+                const parser = new Parser(Lexer.inline(text, position));
+                parser.parseLineInline(cell);
+                for (const error of parser.errors) this.errors.push(error);
+                for (const warning of parser.diagnostics) this.diagnostics.push(warning);
+            }
+            row.children.push(cell);
+        }
+        return row;
+    }
+
+    private parseTable(): TableNode | undefined {
+        const start = this.currentToken.range?.start;
+        if (!start) return;
+        const header = splitRow(this.lexer.lineText(start.line).slice(start.column - 1));
+        if (!header) return;
+        const columns = alignments(this.lexer.lineText(start.line + 1), header.length);
+        if (!columns) return;
+
+        const table = new TableNode();
+        table.children.push(this.tableRow(header, columns, true));
+        let end = this.consumeTableLine()!; // delimiter row
+        // Bound expansion from very wide headers followed by many short rows.
+        let padding = 0;
+        while (!this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
+            const line = this.lexer.lineText(this.currentToken.range!.start.line);
+            if (/^\s*(?:#{1,6}(?:\s|$)|>|[-*]\s|\d{1,9}\.\s|`{3,})/.test(line)) break;
+            const cells = splitRow(line);
+            if (!cells) break;
+            padding += Math.max(0, columns.length - cells.length);
+            if (padding > 10000) break;
+            const row = this.tableRow(cells, columns, false);
+            table.children.push(row);
+            end = row.range!.end;
+        }
+        table.range = { start, end };
+        return table;
+    }
+
     public parse(): DocumentNode {
         const start = this.currentToken;
         const documentNode = new DocumentNode();
@@ -659,14 +720,16 @@ export class Parser {
                     node = this.parseCodeBlock();
                     break;
                 default:
-                    this.parseLineInline(documentNode);
+                    node = this.parseTable() ?? null;
+                    if (node) documentNode.children.length = lineStart;
+                    else this.parseLineInline(documentNode);
                     consumedOwnTokens = true;
                     break;
             }
 
             if (node) {
                 const end = first === this.currentToken ? first.range?.end : this.currentToken.range?.start;
-                documentNode.children.push(located(node, first, end));
+                documentNode.children.push(node.range ? node : located(node, first, end));
             }
 
             if (!consumedOwnTokens) {

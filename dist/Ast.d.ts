@@ -35,6 +35,19 @@ export declare class ParagraphNode extends MarkdownNode {
     text: string;
     constructor(token: Token, text: string);
 }
+export type TableAlignment = 'left' | 'right' | 'center' | null;
+export declare class TableNode extends MarkdownNode {
+    constructor();
+}
+export declare class TableRowNode extends MarkdownNode {
+    header: boolean;
+    constructor(header: boolean);
+}
+export declare class TableCellNode extends MarkdownNode {
+    header: boolean;
+    alignment: TableAlignment;
+    constructor(header: boolean, alignment: TableAlignment);
+}
 export declare class ListNode extends MarkdownNode {
     ordered: boolean;
     items: ListRelatedNode[];

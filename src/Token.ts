@@ -8,6 +8,10 @@ export enum TokenType {
     HEADER5 = 'HEADER5',
     HEADER6 = 'HEADER6',
 
+    TABLE = 'TABLE',
+    TABLE_ROW = 'TABLE_ROW',
+    TABLE_CELL = 'TABLE_CELL',
+
     // Lists
     UNORDERED_LIST = 'UNORDERED_LIST',
     ORDERED_LIST = 'ORDERED_LIST',
