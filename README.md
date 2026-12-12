@@ -7,7 +7,7 @@ A markdown parser and compiler written in TypeScript
 
 ## Features
 
-- **Complete Markdown Parser**: Supports headers, bold, italic, strikethrough, lists, blockquotes, links, and more
+- **Markdown Parser**: Supports headers, bold, italic, strikethrough, lists, blockquotes, links, and more
 - **Math Expressions**: Parse mathematical notation with superscript (`^`) and subscript (`~`) support
 - **Checklists**: Support for GitHub-style task lists with `- [ ]` and `- [x]`
 - **TypeScript**: Fully typed codebase with comprehensive test coverage
@@ -22,6 +22,8 @@ A markdown parser and compiler written in TypeScript
   - Ordered: `1. item`. A list keeps the number it starts at, so one that begins `3. item` renders from 3
   - Checklists: `- [ ] todo` and `- [x] done`
 - **Blockquotes**: `> quoted text`
+- **Escapes**: Backslash before ASCII punctuation, e.g. `\*literal\*`. Code and math preserve backslashes.
+- **Images**: `![alt](photo.png "Optional title")` or `![](photo.png)` for decorative images. Relative and HTTP(S) sources are supported. Other schemes render the alt text.
 - **Links**: `[text](url)`
 - **Code**: `` `inline code` ``, and fenced code blocks between lines of three or more backticks, with an optional language (`` ```ts ``)
 - **Math**: `$x^2 + y~1$` with superscript and subscript
@@ -128,13 +130,16 @@ Tests are written in TypeScript and use Jest with ts-jest. The full suite covers
 the Markdown parser and renderer, HTML-to-LaTeX conversion, and LaTeX-to-HTML
 conversion, including lexers, tokens, AST nodes, parsers, and renderers.
 
-To reproduce CI locally, use Node.js 24 and Bun 1.3.13:
+To reproduce CI locally, use Node.js 24 and Bun 1.4.5:
 
 ```bash
 bun install --frozen-lockfile
 bun run build                  # typecheck and rebuild dist/
 git status --porcelain -- dist # must be empty: CI fails on a stale dist/
-bun run test --ci --runInBand
+bun run build:web
+git diff --exit-code -- public/js/keystroke.js
+bun run commonmark
+bun run coverage
 ```
 
 Bun imports the committed `package-lock.json` for the install. Keep that lockfile
@@ -142,12 +147,40 @@ in sync with `package.json` when changing dependencies (for example, with
 `npm install`). Remove any locally generated `bun.lock` before reinstalling so Bun
 continues to use `package-lock.json`; this project does not maintain `bun.lock`.
 
-The [unit test workflow](.github/workflows/unit-tests.yml) runs on every push and
-pull request. It installs locked dependencies, rebuilds `dist/` and fails if the
-committed copy differs, then runs every
-`tests/**/*.test.ts` suite through Jest.
-Install errors or failing tests fail the job. `--ci` prevents interactive behavior
-and automatic snapshot updates; `--runInBand` runs suites serially.
+The [unit test workflow](.github/workflows/unit-tests.yml) checks both committed
+builds and the CommonMark baseline, then runs Jest. Open `coverage/index.html`
+for per-file results. GitHub Actions posts totals in the job summary and stores
+the report as the `jest-coverage` artifact. Coverage is informational. Failing
+tests still fail the job.
+
+### Compatibility and generated inputs
+
+Run `bun run build && bun run commonmark` to compare the built Markdown compiler
+with the 652 examples in [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/).
+The [unmodified examples](tests/commonmark/spec-0.31.2.json) come from
+[spec.json](https://spec.commonmark.org/0.31.2/spec.json), © 2014–2016 John
+MacFarlane, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The report separates exact matches from single-paragraph formatting variants
+(omitted paragraph wrapper, final line break, and `b`/`i` instead of
+`strong`/`em`). The exact percentage excludes variants. CI checks example IDs,
+so a new pass cannot hide a regression elsewhere. After reviewing changes, run
+`bun run commonmark --update` and commit the [baseline](tests/commonmark/baseline.json)
+to protect new passes. Math and checklists have separate Jest tests.
+
+The [property tests](tests/properties.test.ts) run 150 generated inputs per
+pipeline, with a 500 ms watchdog per case. On failure fast-check prints the
+seed, path and minimized counterexample. Replay using the reported values and
+the failing pipeline name, for example
+`FC_SEED=1200 FC_PATH=0 bun run test --runInBand tests/properties.test.ts -t Markdown`.
+
+### Benchmarks
+
+Run `bun run build && bun run benchmark` on each revision with the same Node
+version, machine and workload. Compare median time per call and throughput
+for each row across several runs. The [initial measurements](scripts/benchmark.md)
+are a local reference only. The command times the built compilers, excluding
+file I/O, browser updates and fixture construction.
 
 ## Architecture
 
@@ -191,7 +224,8 @@ bun src/bin.ts path/to/notes.md
 
 `dist/` is committed so GitHub installs work without running a build. Run
 `bun run build` and commit `dist/` together with any change to `src/`; CI fails
-when the committed `dist/` doesn't match a fresh build.
+when the committed `dist/` doesn't match a fresh build. For changes affecting
+the playground compiler, rebuild and commit `public/js/keystroke.js` with Bun 1.4.5.
 
 ## Releasing
 

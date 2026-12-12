@@ -64,6 +64,12 @@ export declare class TextNode extends MarkdownNode {
 export declare class HorizontalRuleNode extends MarkdownNode {
     constructor(token: Token);
 }
+export declare class ImageNode extends MarkdownNode {
+    alt: string;
+    url: string;
+    title?: string | undefined;
+    constructor(token: Token, alt: string, url: string, title?: string | undefined);
+}
 export declare class LinkNode extends MarkdownNode {
     text: string;
     url: string;

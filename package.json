@@ -42,7 +42,10 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/bin.js",
     "typecheck": "tsc -p tsconfig.build.json --noEmit",
     "build:web": "bun build src/web.ts --outfile public/js/keystroke.js --target browser --format iife --minify",
-    "prepublishOnly": "bun run build"
+    "prepublishOnly": "bun run build",
+    "benchmark": "node scripts/benchmark.mjs",
+    "commonmark": "node scripts/commonmark.mjs",
+    "coverage": "jest --ci --runInBand --coverage --coverageReporters=text-summary --coverageReporters=json-summary --coverageReporters=html"
   },
   "repository": {
     "type": "git",
@@ -58,6 +61,7 @@
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.5",
+    "fast-check": "^4.11.0",
     "jest": "^29.7.0",
     "ts-jest": "^29.2.5",
     "typescript": "^5.7.2"

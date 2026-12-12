@@ -122,6 +122,12 @@ export class HorizontalRuleNode extends MarkdownNode {
 	}
 }
 
+export class ImageNode extends MarkdownNode {
+	constructor(token: Token, public alt: string, public url: string, public title?: string) {
+		super(TokenType.IMAGE, token.literal);
+	}
+}
+
 export class LinkNode extends MarkdownNode {
 	constructor(
 		token: Token,

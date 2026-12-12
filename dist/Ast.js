@@ -104,6 +104,14 @@ export class HorizontalRuleNode extends MarkdownNode {
         super(TokenType.HORIZONTAL_RULE, token.literal);
     }
 }
+export class ImageNode extends MarkdownNode {
+    constructor(token, alt, url, title) {
+        super(TokenType.IMAGE, token.literal);
+        this.alt = alt;
+        this.url = url;
+        this.title = title;
+    }
+}
 export class LinkNode extends MarkdownNode {
     constructor(token, text, url) {
         super(TokenType.LINK, token.literal);

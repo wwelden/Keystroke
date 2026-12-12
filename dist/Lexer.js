@@ -67,6 +67,8 @@ export class Lexer {
             this.ch !== '_' &&
             this.ch !== '~' &&
             this.ch !== '`' &&
+            this.ch !== '\\' &&
+            !(this.ch === '!' && this.peekChar() === '[') &&
             this.ch !== '[' &&
             this.ch !== ']' &&
             this.ch !== '(' &&
@@ -268,7 +270,7 @@ export class Lexer {
                 }
                 if (this.peekChar() === '_') {
                     this.readChar();
-                    token = new Token(TokenType.ITALIC, '__');
+                    token = new Token(TokenType.BOLD, '__');
                 }
                 else {
                     token = new Token(TokenType.ITALIC, '_');
@@ -295,6 +297,21 @@ export class Lexer {
                     backtickCount++;
                 }
                 token = new Token(TokenType.INLINE_CODE, '`'.repeat(backtickCount));
+                break;
+            case '\\': {
+                // Keep the source spelling for verbatim code and math.
+                const next = this.peekChar();
+                const escaped = /[!-/:-@[-`{-~]/.test(next);
+                if (escaped)
+                    this.readChar();
+                token = new Token(TokenType.TEXT, escaped ? '\\' + next : '\\');
+                break;
+            }
+            case '!':
+                if (this.peekChar() !== '[')
+                    return new Token(TokenType.TEXT, this.readText());
+                this.readChar();
+                token = new Token(TokenType.IMAGE, '![');
                 break;
             case '[':
                 token = new Token(TokenType.LEFT_BRACKET, this.ch);
