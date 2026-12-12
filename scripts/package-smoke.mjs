@@ -35,11 +35,13 @@ try {
     run(temp, 'npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-save', spec]);
     const source = `
         import { compile } from '${name}';
+        import { convert } from '${name}/convert';
         import { htmlToLatexBodyOnly } from '${name}/html';
         import { latexToHtmlBodyOnly } from '${name}/latex';
         const html = compile('# Hello');
         if (html !== '<h1>Hello</h1>\\n') throw Error(html);
         const tex = htmlToLatexBodyOnly('<b>Hello</b>');
+        if (convert(tex, { from: 'latex', to: 'html', bodyOnly: true }) !== latexToHtmlBodyOnly(tex)) throw Error(tex);
         if (latexToHtmlBodyOnly(tex) !== '<strong>Hello</strong>') throw Error(tex);
     `;
     writeFileSync(join(temp, 'consumer.mts'), source);

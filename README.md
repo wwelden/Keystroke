@@ -6,7 +6,8 @@ A markdown parser and compiler written in TypeScript
 **Live demo:** https://keystroke-xi.vercel.app — type Markdown and watch the rendered output, generated HTML, token stream, and AST update as you go.
 
 **[API reference](https://keystroke-xi.vercel.app/api/)** covers the types,
-options and examples for `keystroke`, `keystroke/html` and `keystroke/latex`.
+options and examples for `keystroke`, `keystroke/html`, `keystroke/latex` and
+`keystroke/convert`.
 Run `bun run build:docs` to generate `public/api/index.html` locally. CI runs
 the same build and fails on unresolved TypeDoc references.
 
@@ -358,6 +359,32 @@ export function Preview() {
 ```
 
 In a Server Component or route handler, call `compile` the same way.
+
+### Choose a conversion at runtime
+
+In v2, import `convert` from `keystroke/convert` to select a route per call.
+The older GitHub commit pinned in the installation example predates this
+entry point. Use a revision containing the v2 changes for these examples.
+
+```ts
+import { convert, type ConvertOptions } from 'keystroke/convert';
+
+const route: ConvertOptions = { from: 'html', to: 'latex', bodyOnly: true };
+convert('<b>Hello</b>', route); // '\\textbf{Hello}'
+convert('\\textbf{Hello}', { from: 'latex', to: 'html', bodyOnly: true });
+convert('# Hello', { from: 'markdown', to: 'html', options: { headingIds: true } });
+```
+
+| Route | Default output | Options |
+| --- | --- | --- |
+| Markdown → HTML | HTML fragment | `compile` options. Omit `bodyOnly` or set it to true. |
+| HTML → LaTeX | Full document | `htmlToLatex` options. For `bodyOnly: true`, omit preamble options. |
+| LaTeX → HTML | Full document | `latexToHtml` options. For `bodyOnly: true`, only `mathDelimiters` applies. |
+
+Set `bodyOnly` alongside `from` and `to`. Omit `options` to keep the direct
+converter’s default template. Passing even an empty options object invokes
+its custom rendering path. Unsupported pairs throw a `TypeError`. Use the
+direct imports below or the Markdown core to load only one pipeline.
 
 ### HTML to LaTeX and LaTeX to HTML
 

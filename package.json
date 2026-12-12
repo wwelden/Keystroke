@@ -12,6 +12,9 @@
       ],
       "latex": [
         "./dist/latex/index.d.ts"
+      ],
+      "convert": [
+        "./dist/convert/index.d.ts"
       ]
     }
   },
@@ -27,6 +30,10 @@
     "./latex": {
       "types": "./dist/latex/index.d.ts",
       "default": "./dist/latex/index.js"
+    },
+    "./convert": {
+      "types": "./dist/convert/index.d.ts",
+      "default": "./dist/convert/index.js"
     },
     "./package.json": "./package.json"
   },
