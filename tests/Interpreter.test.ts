@@ -11,6 +11,43 @@ describe('Markdown Interpreter', () => {
         return renderer.render(ast);
     }
 
+    it.each([
+        ['__bold__', '<b>bold</b>'],
+        ['*foo_', '*foo_'],
+        ['***both***', '<b><i>both</i></b>'],
+        ['**bold and *italic***', '<b>bold and <i>italic</i></b>'],
+        ['**a _b** c_', '<b>a _b</b> c_'],
+        ['**a _b_ c**', '<b>a <i>b</i> c</b>'],
+        ['**unclosed bold', '**unclosed bold'],
+        ['a_', 'a_'],
+        ['~~unfinished', '~~unfinished'],
+        ['x ^ y', 'x ^ y'],
+        ['cd ~/projects', 'cd ~/projects'],
+        ['cost ~$5', 'cost ~$5'],
+        ['$x^((a+b)*c)$', '<span class="math">x<sup>((a+b)*c)</sup></span>'],
+        ['\\*a\\* \\_b\\_ \\~ \\[x](url)', '*a* _b_ ~ [x](url)'],
+        ['# a\\*b', '<h1>a*b</h1>\n'],
+        ['\\\\ \\a', '\\ \\a'],
+        ['`a\\*b`', '<code>a\\*b</code>'],
+        ['$\\{x\\}$', '<span class="math">\\{x\\}</span>'],
+        ['`x\\` end', '<code>x\\</code> end'],
+        ['![alt](https://example.org/p.png "use ) here")', '<img src="https://example.org/p.png" alt="alt" title="use ) here">'],
+        ['![unclosed', '![unclosed'],
+        ['![a](img.png "missing)', '![a](img.png "missing)'],
+        ['![a](photo.png) [link](page)', '<img src="photo.png" alt="a"> <a href="page">link</a>'],
+        ['![alt](photo.png)', '<img src="photo.png" alt="alt">'],
+        ['![](a(b).png)', '<img src="a(b).png" alt="">'],
+        ['![a & "b"](p?a=1&b=2 "A & B")', '<img src="p?a=1&amp;b=2" alt="a &amp; &quot;b&quot;" title="A &amp; B">'],
+        ['[![a](x)](page)', '<a href="page"><img src="x" alt="a"></a>'],
+        ['- ![a](x)', '<ul><li><img src="x" alt="a"></li>\n</ul>\n'],
+        ['![a](unfinished', '![a](unfinished'],
+        ['![a](data:text/plain,abc)', 'a'],
+        ['![a](custom:foo)', 'a'],
+        ['\\![alt](url)', '!<a href="url">alt</a>'],
+    ])('renders %j', (input, expected) => {
+        expect(processMarkdown(input)).toBe(expected);
+    });
+
     describe('Headers', () => {
         it('should process headers correctly', () => {
             const input = '# Header 1 \n## Header 2 \n### Header 3';
@@ -304,7 +341,7 @@ describe('Markdown Interpreter', () => {
 
         it('should not let unterminated inline code or links swallow the next line', () => {
             expect(processMarkdown('# a `b\nnext')).toBe('<h1>a <code>b</code></h1>\nnext');
-            expect(processMarkdown('**a [b\nnext')).toBe('<b>a [b</b><br>\nnext');
+            expect(processMarkdown('**a [b\nnext')).toBe('**a [b<br>\nnext');
         });
     });
 
@@ -336,7 +373,7 @@ describe('Markdown Interpreter', () => {
             ['**x~(i** and **y**', '<b>x<sub>(i</sub></b> and <b>y</b>'],
             ['# **x^(a** y', '<h1><b>x<sup>(a</sup></b> y</h1>\n'],
             // and otherwise at the end of the line
-            ['**x^(a\nnext', '<b>x<sup>(a</sup></b><br>\nnext'],
+            ['**x^(a\nnext', '**x<sup>(a</sup><br>\nnext'],
             ['> x~(a\n> next', '<blockquote>x<sub>(a</sub></blockquote>\n<blockquote>next</blockquote>\n'],
         ])('%j renders scripts', (input, expected) => {
             expect(processMarkdown(input)).toBe(expected);

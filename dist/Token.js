@@ -28,6 +28,7 @@ export var TokenType;
     TokenType["INLINE_CODE"] = "INLINE_CODE";
     TokenType["CODE_BLOCK"] = "CODE_BLOCK";
     // Links and images
+    TokenType["IMAGE"] = "IMAGE";
     TokenType["LINK"] = "LINK";
     TokenType["LINK_TEXT_START"] = "LINK_TEXT_START";
     TokenType["LINK_TEXT_END"] = "LINK_TEXT_END";

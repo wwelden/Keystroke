@@ -19,6 +19,7 @@ export declare enum TokenType {
     MATH = "MATH",
     INLINE_CODE = "INLINE_CODE",
     CODE_BLOCK = "CODE_BLOCK",
+    IMAGE = "IMAGE",
     LINK = "LINK",
     LINK_TEXT_START = "LINK_TEXT_START",
     LINK_TEXT_END = "LINK_TEXT_END",

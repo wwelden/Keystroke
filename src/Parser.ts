@@ -17,6 +17,7 @@ import {
     BlockquoteNode,
     HorizontalRuleNode,
     LinkNode,
+    ImageNode,
     BoldNode,
     ItalicNode,
     StrikethroughNode,
@@ -120,9 +121,7 @@ export class Parser {
 
         this.nextToken(); // Move past header token
 
-        while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
-            header.children.push(this.parseInlineNode());
-        }
+        this.parseLineInline(header);
 
         return header;
     }
@@ -176,70 +175,60 @@ export class Parser {
         return item;
     }
 
-    // Parses inline content into `node` up to the end of the line, leaving
-    // currentToken on the NEWLINE or EOF. Tokens with no inline meaning are
-    // kept as their literal text.
+    // Each literal can be open at most once. Keep pending delimiters as
+    // text until matched, so an unmatched opener needs no AST repair.
     private parseLineInline(node: MarkdownNode): void {
+        const open: { token: Token; index: number }[] = [];
+        const children = node.children;
+        const unmatched = (token: Token) => {
+            const kind = token.type === TokenType.BOLD ? 'bold' :
+                token.type === TokenType.ITALIC ? 'italic' : 'strikethrough';
+            this.addError(`Unmatched ${token.literal} for ${kind} text`);
+        };
         while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
-            switch (this.currentToken.type) {
-                case TokenType.SPACE:
-                    node.children.push(new SpaceNode(this.currentToken));
-                    this.nextToken();
-                    break;
-                case TokenType.TAB:
-                    node.children.push(new TabNode(this.currentToken));
-                    this.nextToken();
-                    break;
-                case TokenType.BOLD:
-                    node.children.push(this.parseBold());
-                    break;
-                case TokenType.ITALIC:
-                    node.children.push(this.parseItalic());
-                    break;
-                case TokenType.STRIKETHROUGH:
-                    node.children.push(this.parseStrikethrough());
-                    break;
-                case TokenType.LEFT_BRACKET:
-                    node.children.push(this.parseLink());
-                    break;
-                case TokenType.INLINE_CODE:
-                    node.children.push(this.parseCode());
-                    break;
-                case TokenType.MATH:
-                    if (this.hasClosingMath(TokenType.NEWLINE)) {
-                        node.children.push(this.parseMath());
-                    } else {
-                        // A lone $ (e.g. a price) is literal, as in parseInlineNode
-                        node.children.push(this.parseText());
-                        this.nextToken();
-                    }
-                    break;
-                case TokenType.SUPERSCRIPT:
-                    node.children.push(this.parseSuperscript());
-                    break;
-                case TokenType.SUBSCRIPT:
-                    node.children.push(this.parseSubscript());
-                    break;
-                default:
-                    node.children.push(this.parseText());
-                    this.nextToken();
-                    break;
+            let token = this.currentToken;
+            const inner = open[open.length - 1]?.token;
+            if (token.type !== TokenType.BOLD && token.type !== TokenType.ITALIC &&
+                token.type !== TokenType.STRIKETHROUGH) {
+                children.push(this.parseInlineNode(inner?.type));
+                continue;
             }
+
+            // The lexer splits *** as ** then *. Close * first when it
+            // belongs to the innermost span, leaving ** for its parent.
+            if (token.type === TokenType.BOLD && inner?.literal === token.literal[0] &&
+                this.peekToken.literal === inner.literal) {
+                this.nextToken();
+                this.currentToken = token;
+                token = inner;
+            } else {
+                this.nextToken();
+            }
+            const match = open.findIndex(frame => frame.token.literal === token.literal);
+            if (match < 0) {
+                open.push({ token, index: children.length });
+                children.push(new TextNode(token, token.literal));
+                continue;
+            }
+            while (open.length > match + 1) unmatched(open.pop()!.token);
+            const { token: start, index } = open.pop()!;
+            const span = start.type === TokenType.BOLD ? new BoldNode(start, '') :
+                start.type === TokenType.ITALIC ? new ItalicNode(start, '') : new StrikethroughNode(start, '');
+            span.children = children.splice(index + 1);
+            children[index] = span;
         }
+        for (const frame of open) unmatched(frame.token);
+    }
+
+    private prose(token: Token): string {
+        return token.type === TokenType.TEXT && token.literal.length === 2 && token.literal[0] === '\\'
+            ? token.literal[1] : token.literal;
     }
 
     private parseText(): TextNode {
-        const text = new TextNode(this.currentToken, this.currentToken.literal);
-        return text;
+        return new TextNode(this.currentToken, this.prose(this.currentToken));
     }
 
-    /**
-     * Parses one inline construct inside a container (heading, blockquote,
-     * emphasis). Leaves currentToken on the first token it did
-     * not consume. Tokens with no inline meaning (`]`, `{`, `}`) are kept as
-     * their literal text, as in parseLineInline. Callers stop on their own
-     * closing delimiter before calling this.
-     */
     private parseInlineNode(closer: TokenType = TokenType.NEWLINE): MarkdownNode {
         switch (this.currentToken.type) {
             case TokenType.SPACE: {
@@ -252,14 +241,9 @@ export class Parser {
                 this.nextToken();
                 return tab;
             }
-            case TokenType.BOLD:
-                return this.parseBold();
-            case TokenType.ITALIC:
-                return this.parseItalic();
-            case TokenType.STRIKETHROUGH:
-                return this.parseStrikethrough();
             case TokenType.INLINE_CODE:
                 return this.parseCode();
+            case TokenType.IMAGE:
             case TokenType.LEFT_BRACKET:
                 return this.parseLink();
             case TokenType.MATH: {
@@ -326,9 +310,7 @@ export class Parser {
             this.nextToken();
         }
 
-        while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
-            blockquote.children.push(this.parseInlineNode());
-        }
+        this.parseLineInline(blockquote);
 
         return blockquote;
     }
@@ -342,98 +324,80 @@ export class Parser {
     // Link text and URL stop at the end of the line, so an unclosed `[`
     // can't swallow the lines (or list items) after it. Brackets that aren't
     // `[text](url)` (no `]`, or no `(` right after it) stay literal text.
-    private parseLink(): LinkNode | TextNode {
+    private parseLink(): LinkNode | ImageNode | TextNode {
+        const start = this.currentToken;
+        const image = start.type === TokenType.IMAGE;
+        this.nextToken();
         let text = '';
-        const textToken = this.currentToken;
-        this.nextToken(); // Move past [
-
-        while (!this.currentTokenIs(TokenType.RIGHT_BRACKET) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            text += this.currentToken.literal;
+        let raw = start.literal;
+        let brackets = 0;
+        while (!this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
+            if (this.currentTokenIs(TokenType.RIGHT_BRACKET)) {
+                if (!brackets) break;
+                brackets--;
+            }
+            if (this.currentTokenIs(TokenType.LEFT_BRACKET) || this.currentTokenIs(TokenType.IMAGE)) brackets++;
+            text += this.prose(this.currentToken);
+            raw += this.currentToken.literal;
             this.nextToken();
         }
+        if (!this.currentTokenIs(TokenType.RIGHT_BRACKET)) return new TextNode(start, raw);
+        raw += ']';
+        this.nextToken();
+        if (!this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) return new TextNode(start, raw);
 
-        if (!this.currentTokenIs(TokenType.RIGHT_BRACKET)) {
-            return new TextNode(textToken, '[' + text);
-        }
-        this.nextToken(); // Move past ]
-
-        if (!this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) {
-            return new TextNode(textToken, '[' + text + ']');
-        }
-
-        // Balanced parentheses belong to the URL (as in CommonMark), so
-        // `[x](https://example.com/a(b))` keeps `a(b)`; the first `)` that
-        // closes no `(` ends the destination.
+        // Parentheses inside a destination must balance before the outer ).
+        const labelSource = text.includes('![') && !image ? raw.slice(1, -1) : '';
+        raw += '(';
         let url = '';
         let depth = 0;
-        this.nextToken(); // Move past (
-        while (!(this.currentTokenIs(TokenType.RIGHT_PARENTHESIS) && depth === 0) &&
-            !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            if (this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) {
+        let quote = '';
+        let afterSpace = false;
+        this.nextToken();
+        while (!this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
+            const literal = this.currentToken.literal;
+            // Quoted image titles can contain unmatched parentheses. A
+            // quote may share a TEXT token with the first or last word.
+            if (quote) {
+                if (literal.endsWith(quote) && literal[0] !== '\\') quote = '';
+            } else if (image && !depth && afterSpace &&
+                (literal[0] === '"' || literal[0] === "'")) {
+                if (!literal.slice(1).endsWith(literal[0])) quote = literal[0];
+            } else if (this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) {
                 depth++;
             } else if (this.currentTokenIs(TokenType.RIGHT_PARENTHESIS)) {
+                if (!depth) break;
                 depth--;
             }
-            url += this.currentToken.literal;
+            afterSpace = this.isSpaceOrTab(this.currentToken);
+            url += this.prose(this.currentToken);
+            raw += this.currentToken.literal;
             this.nextToken();
         }
-        if (this.currentTokenIs(TokenType.RIGHT_PARENTHESIS)) {
-            this.nextToken(); // Move past )
+        if (this.currentTokenIs(TokenType.RIGHT_PARENTHESIS)) this.nextToken();
+        else if (image) return new TextNode(start, raw);
+
+        if (image) {
+            const parts = /^(\S+?)(?:[ \t]+(?:"([^"]*)"|'([^']*)'|\(([^()]*)\)))?$/.exec(url.trim());
+            if (!parts) return new TextNode(start, raw + ')');
+            return new ImageNode(start, text, parts[1], parts[2] ?? parts[3] ?? parts[4]);
         }
 
-        return new LinkNode(textToken, text, url);
+        const link = new LinkNode(start, text, url);
+        // Only parse images in a link label. A label cannot contain another link.
+        if (labelSource) {
+            const label = new Parser(new Lexer(labelSource));
+            while (!label.currentTokenIs(TokenType.EOF)) {
+                if (label.currentTokenIs(TokenType.IMAGE)) link.children.push(label.parseLink());
+                else {
+                    link.children.push(label.parseText());
+                    label.nextToken();
+                }
+            }
+        }
+        return link;
     }
 
-    private parseBold(): BoldNode {
-        const bold = new BoldNode(this.currentToken, '');
-        this.nextToken(); // Move past opening **
-
-        while (!this.currentTokenIs(TokenType.BOLD) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            bold.children.push(this.parseInlineNode(TokenType.BOLD));
-        }
-
-        if (this.currentTokenIs(TokenType.BOLD)) {
-            this.nextToken(); // Move past closing **
-        } else {
-            this.addError("Unmatched ** for bold text");
-        }
-
-        return bold;
-    }
-
-    private parseItalic(): ItalicNode {
-        const italic = new ItalicNode(this.currentToken, '');
-        this.nextToken(); // Move past opening _ or *
-
-        while (!this.currentTokenIs(TokenType.ITALIC) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            italic.children.push(this.parseInlineNode(TokenType.ITALIC));
-        }
-
-        if (this.currentTokenIs(TokenType.ITALIC)) {
-            this.nextToken(); // Move past closing _ or *
-        } else {
-            this.addError("Unmatched _ for italic text");
-        }
-
-        return italic;
-    }
-
-    private parseStrikethrough(): StrikethroughNode {
-        const strikethrough = new StrikethroughNode(this.currentToken, '');
-        this.nextToken(); // Move past opening ~~
-
-        while (!this.currentTokenIs(TokenType.STRIKETHROUGH) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            strikethrough.children.push(this.parseInlineNode(TokenType.STRIKETHROUGH));
-        }
-
-        if (this.currentTokenIs(TokenType.STRIKETHROUGH)) {
-            this.nextToken(); // Move past closing ~~
-        } else {
-            this.addError("Unmatched ~~ for strikethrough text");
-        }
-
-        return strikethrough;
-    }
     private parseMath(): MathNode {
         const math = new MathNode(this.currentToken, '');
         this.nextToken(); // Move past opening $
@@ -446,28 +410,8 @@ export class Parser {
                 case TokenType.SUBSCRIPT:
                     math.children.push(this.parseSubscript());
                     break;
-                case TokenType.LEFT_PARENTHESIS:
-                    math.children.push(new TextNode(this.currentToken, this.currentToken.literal));
-                    this.nextToken();
-                    break;
-                case TokenType.RIGHT_PARENTHESIS:
-                    math.children.push(new TextNode(this.currentToken, this.currentToken.literal));
-                    this.nextToken();
-                    break;
-                case TokenType.LIST_ITEM:
-                    math.children.push(new TextNode(this.currentToken, '-'));
-                    this.nextToken();
-                    break;
-                case TokenType.UNORDERED_LIST:
-                    math.children.push(new TextNode(this.currentToken, '*'));
-                    this.nextToken();
-                    break;
                 case TokenType.SPACE:
                     math.children.push(new SpaceNode(this.currentToken));
-                    this.nextToken();
-                    break;
-                case TokenType.TEXT:
-                    math.children.push(this.parseText());
                     this.nextToken();
                     break;
                 default:
@@ -485,15 +429,15 @@ export class Parser {
 
         return math;
     }
-    private parseSuperscript(closer: TokenType = TokenType.NEWLINE): SuperscriptNode {
+    private parseSuperscript(closer: TokenType = TokenType.NEWLINE): SuperscriptNode | TextNode {
         const marker = this.currentToken;
         const superscriptText = this.parseScriptOperand(TokenType.SUPERSCRIPT, closer);
-        return new SuperscriptNode(marker, superscriptText);
+        return superscriptText ? new SuperscriptNode(marker, superscriptText) : new TextNode(marker, marker.literal);
     }
-    private parseSubscript(closer: TokenType = TokenType.NEWLINE): SubscriptNode {
+    private parseSubscript(closer: TokenType = TokenType.NEWLINE): SubscriptNode | TextNode {
         const marker = this.currentToken;
         const subscriptText = this.parseScriptOperand(TokenType.SUBSCRIPT, closer);
-        return new SubscriptNode(marker, subscriptText);
+        return subscriptText ? new SubscriptNode(marker, subscriptText) : new TextNode(marker, marker.literal);
     }
 
     /**
@@ -522,22 +466,14 @@ export class Parser {
             if (closer !== TokenType.NEWLINE && this.hasClosingParenthesis()) {
                 closer = TokenType.NEWLINE;
             }
-            // Handle parentheses content like ^(98+13)
-            text += this.currentToken.literal; // Add opening (
-            this.nextToken();
-
-            // Collect everything until closing parenthesis
-            while (!this.currentTokenIs(TokenType.RIGHT_PARENTHESIS) && !this.currentTokenIs(closer) &&
-                !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
+            let depth = 0;
+            do {
+                if (this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) depth++;
+                if (this.currentTokenIs(TokenType.RIGHT_PARENTHESIS)) depth--;
                 text += this.currentToken.literal;
                 this.nextToken();
-            }
-
-            // Add closing parenthesis if found
-            if (this.currentTokenIs(TokenType.RIGHT_PARENTHESIS)) {
-                text += this.currentToken.literal;
-                this.nextToken();
-            }
+            } while (depth && !this.currentTokenIs(closer) && !this.currentTokenIs(TokenType.EOF) &&
+                !this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.MATH));
         }
 
         // Paired form (e.g. H~2~O, x^2^): consume the closing marker.
@@ -567,8 +503,8 @@ export class Parser {
     // Any rest stays in place as a TEXT token for the caller.
     private takeOperandPrefix(literal: string): string {
         const match = SCRIPT_OPERAND.exec(literal);
-        // No operand (e.g. `x^=`): take a single character.
-        const operand = match ? match[0] : Array.from(literal)[0];
+        if (!match) return '';
+        const operand = match[0];
         const rest = literal.slice(operand.length);
         if (rest === '') {
             this.nextToken();
@@ -585,7 +521,13 @@ export class Parser {
         this.nextToken();
 
         while (!this.currentTokenIs(TokenType.INLINE_CODE) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
-            code.children.push(this.parseText());
+            // In a code span a backslash is literal and cannot escape the closing tick.
+            if (this.currentToken.literal === '\\`') {
+                code.children.push(new TextNode(this.currentToken, '\\'));
+                this.nextToken();
+                return code;
+            }
+            code.children.push(new TextNode(this.currentToken, this.currentToken.literal));
             this.nextToken(); // Ensure token advancement
         }
 
@@ -629,12 +571,6 @@ export class Parser {
                     node = this.parseHorizontalRule();
                     consumedOwnTokens = true;
                     break;
-                case TokenType.TEXT:
-                // Parentheses outside link destinations and math are literal prose
-                case TokenType.LEFT_PARENTHESIS:
-                case TokenType.RIGHT_PARENTHESIS:
-                    node = this.parseText();
-                    break;
                 case TokenType.UNORDERED_LIST:
                 case TokenType.ORDERED_LIST:
                 case TokenType.LIST_ITEM:
@@ -651,49 +587,12 @@ export class Parser {
                 case TokenType.NEWLINE:
                     node = new NewlineNode(this.currentToken);
                     break;
-                case TokenType.BOLD:
-                    node = this.parseBold();
-                    consumedOwnTokens = true;
-                    break;
-                case TokenType.ITALIC:
-                    node = this.parseItalic();
-                    consumedOwnTokens = true;
-                    break;
-                case TokenType.STRIKETHROUGH:
-                    node = this.parseStrikethrough();
-                    consumedOwnTokens = true;
-                    break;
-                case TokenType.LEFT_BRACKET:
-                    node = this.parseLink();
-                    consumedOwnTokens = true;
-                    break;
-                case TokenType.INLINE_CODE:
-                    node = this.parseCode();
-                    consumedOwnTokens = true;
-                    break;
                 case TokenType.CODE_BLOCK:
                     node = this.parseCodeBlock();
                     break;
-                case TokenType.MATH:
-                    if (this.hasClosingMath(TokenType.NEWLINE)) {
-                        node = this.parseMath();
-                        consumedOwnTokens = true;
-                    } else {
-                        // A lone $ (e.g. a price) is literal, as in parseInlineNode
-                        node = this.parseText();
-                    }
-                    break;
-                case TokenType.SUPERSCRIPT:
-                    node = this.parseSuperscript();
-                    consumedOwnTokens = true;
-                    break;
-                case TokenType.SUBSCRIPT:
-                    node = this.parseSubscript();
-                    consumedOwnTokens = true;
-                    break;
                 default:
-                    // `]`, `{` and `}` have no meaning here: keep them as text
-                    node = this.parseText();
+                    this.parseLineInline(documentNode);
+                    consumedOwnTokens = true;
                     break;
             }
 

@@ -38,9 +38,19 @@ export class Renderer {
                 const cls = block.language ? ` class="language-${escapeHtml(block.language)}"` : '';
                 return `<pre><code${cls}>${escapeHtml(block.code)}</code></pre>\n`;
             }
+            case TokenType.IMAGE: {
+                const { url, alt, title } = node;
+                // Relative references and HTTP(S) only. Ignore whitespace and
+                // controls when checking a scheme, as URL parsers may strip them.
+                const scheme = /^([^/?#]*):/.exec(url.replace(/[\x00-\x20]/g, ''));
+                if (!url || (scheme && !/^https?$/i.test(scheme[1])))
+                    return escapeHtml(alt);
+                const attr = title === undefined ? '' : ` title="${escapeHtml(title)}"`;
+                return `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}"${attr}>`;
+            }
             case TokenType.LINK:
                 const linkNode = node;
-                return `<a href="${linkNode.url}">${linkNode.text}</a>`;
+                return `<a href="${linkNode.url}">${node.children.length ? this.renderChildren(node) : linkNode.text}</a>`;
             case TokenType.LEFT_BRACKET:
                 return `<span>[</span>`;
             case TokenType.LEFT_PARENTHESIS:

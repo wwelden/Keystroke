@@ -19,14 +19,8 @@ export declare class Parser {
     private parseList;
     private parseListItem;
     private parseLineInline;
+    private prose;
     private parseText;
-    /**
-     * Parses one inline construct inside a container (heading, blockquote,
-     * emphasis). Leaves currentToken on the first token it did
-     * not consume. Tokens with no inline meaning (`]`, `{`, `}`) are kept as
-     * their literal text, as in parseLineInline. Callers stop on their own
-     * closing delimiter before calling this.
-     */
     private parseInlineNode;
     /**
      * True when the $ at currentToken has a closing $ before the container's
@@ -38,9 +32,6 @@ export declare class Parser {
     private parseBlockquote;
     private parseHorizontalRule;
     private parseLink;
-    private parseBold;
-    private parseItalic;
-    private parseStrikethrough;
     private parseMath;
     private parseSuperscript;
     private parseSubscript;

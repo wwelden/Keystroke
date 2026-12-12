@@ -12,6 +12,7 @@ import {
     BlockquoteNode,
     HorizontalRuleNode,
     LinkNode,
+    ImageNode,
     MathNode,
     SuperscriptNode,
     SubscriptNode,
@@ -84,6 +85,13 @@ describe('Parser', () => {
             expect(list.ordered).toBe(true);
             expect(list.items).toHaveLength(2);
         });
+    });
+
+    it('represents a linked image as a child of the link', () => {
+        const [link] = parse('[![photo](img.png "Title")](page)').children;
+        expect(link).toBeInstanceOf(LinkNode);
+        expect(link.children[0]).toBeInstanceOf(ImageNode);
+        expect(link.children[0]).toMatchObject({ alt: 'photo', url: 'img.png', title: 'Title' });
     });
 
     describe('Links', () => {
