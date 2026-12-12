@@ -11,6 +11,8 @@ export declare class Lexer {
     constructor(input: string, origin?: SourcePosition);
     /** Read a normalized source line without advancing token lookahead. */
     lineText(line: number): string;
+    /** Map original columns to indices in a possibly embedded line (e.g. a table cell). */
+    lineIndexOf(position: SourcePosition): number;
     static inline(input: string, origin: SourcePosition): Lexer;
     /** Opaque read position, so a parser can look ahead and rewind with restoreState. */
     saveState(): [number, number, string, boolean];

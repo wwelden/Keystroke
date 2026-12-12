@@ -1,3 +1,4 @@
+import { autolink } from "./Autolink.js";
 import { alignments, CellSource, splitRow } from "./Table.js";
 import { Lexer } from "./Lexer.js";
 import { SourcePosition, SourceRange, Token, TokenType } from "./Token.js";
@@ -234,7 +235,8 @@ export class Parser {
             const inner = open[open.length - 1]?.token;
             if (token.type !== TokenType.BOLD && token.type !== TokenType.ITALIC &&
                 token.type !== TokenType.STRIKETHROUGH) {
-                children.push(located(this.parseInlineNode(inner?.type), token, this.currentToken.range?.start));
+                const child = this.parseAutolink(inner?.literal) ?? this.parseInlineNode(inner?.type);
+                children.push(located(child, token, this.currentToken.range?.start));
                 continue;
             }
 
@@ -278,6 +280,24 @@ export class Parser {
 
     private parseText(): TextNode {
         return new TextNode(this.currentToken, this.prose(this.currentToken));
+    }
+
+    private parseAutolink(closer?: string): LinkNode | undefined {
+        const first = this.currentToken;
+        if (!first.range || first.type !== TokenType.TEXT || !/^(?:<|https?:\/\/)/i.test(first.literal)) return;
+        const start = first.range.start;
+        const match = autolink(this.lexer.lineText(start.line), this.lexer.lineIndexOf(start), closer);
+        if (!match) return;
+        const end = advance(start, match.length);
+        // URLs can span punctuation tokens or end part way through a text token.
+        while (this.currentToken.range && this.currentToken.range.end.offset <= end.offset &&
+            !this.currentTokenIs(TokenType.EOF)) this.nextToken();
+        const rest = this.currentToken;
+        if (rest.range && rest.range.start.offset < end.offset) {
+            this.currentToken = new Token(TokenType.TEXT, rest.literal.slice(end.offset - rest.range.start.offset));
+            this.currentToken.range = { start: end, end: rest.range.end };
+        }
+        return new LinkNode(first, match.text, match.url);
     }
 
     private parseInlineNode(closer: TokenType = TokenType.NEWLINE): MarkdownNode {

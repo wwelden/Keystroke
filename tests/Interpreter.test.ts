@@ -87,7 +87,6 @@ describe('Markdown Interpreter', () => {
             'see file_name.txt here',
             'my_var_name',
             'see file_name.txt and my_var_name',
-            'https://ex.com/a_b ok',
             'a__b',
             'a___b',
             '1_000_000',

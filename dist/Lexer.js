@@ -43,6 +43,10 @@ export class Lexer {
         const next = this.lines[index + 1];
         return this.input.slice(start, next ? next.normalized - 1 : this.input.length);
     }
+    /** Map original columns to indices in a possibly embedded line (e.g. a table cell). */
+    lineIndexOf(position) {
+        return position.column - (position.line === this.origin.line ? this.origin.column : 1);
+    }
     static inline(input, origin) {
         const lexer = new Lexer(input, origin);
         lexer.atLineStart = false;
@@ -98,6 +102,7 @@ export class Lexer {
             this.ch !== ']' &&
             this.ch !== '(' &&
             this.ch !== ')' &&
+            (this.ch !== '<' || this.position === position) &&
             this.ch !== '>' &&
             this.ch !== ' ' && // Count space as a separator
             this.ch !== '^' && // Add superscript separator
