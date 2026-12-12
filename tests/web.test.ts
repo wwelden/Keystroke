@@ -483,5 +483,6 @@ it('loads the committed browser bundle and compiles Markdown without a module lo
     const bundle = readFileSync(join(__dirname, '../public/js/keystroke.js'), 'utf8');
     runInNewContext(bundle, { window });
     const markdown = '# Hello\n***world*** and ![photo](a.png)';
+    expect(window.Keystroke.analyze("**open").diagnostics[0].range.end.offset).toBe(2);
     expect(window.Keystroke.compile(markdown)).toBe(compile(markdown));
 });

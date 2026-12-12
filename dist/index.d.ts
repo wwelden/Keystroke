@@ -1,11 +1,18 @@
+import { type Diagnostic } from './Parser.js';
 import { DocumentNode, MarkdownNode } from './Ast.js';
 import { Token } from './Token.js';
 export { Lexer } from './Lexer.js';
-export { Parser } from './Parser.js';
+export { type Diagnostic, Parser } from './Parser.js';
 export { Renderer } from './Renderer.js';
 export { Token, TokenType } from './Token.js';
 export type { SourcePosition, SourceRange } from './Token.js';
 export * from './Ast.js';
+export interface AnalysisResult {
+    ast: DocumentNode;
+    diagnostics: Diagnostic[];
+}
+/** Parse once and report recoverable Markdown warnings alongside the AST. */
+export declare function analyze(markdown: string): AnalysisResult;
 /** Parses Markdown into an AST whose root is a `DocumentNode`. */
 export declare function parse(markdown: string): DocumentNode;
 /** Renders a Markdown AST (or any node within one) to an HTML string. */

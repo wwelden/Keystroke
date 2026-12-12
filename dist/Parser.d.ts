@@ -1,15 +1,23 @@
 import { Lexer } from "./Lexer.js";
-import { Token } from "./Token.js";
+import { SourceRange, Token } from "./Token.js";
 import { DocumentNode } from "./Ast.js";
+export interface Diagnostic {
+    severity: 'warning';
+    message: string;
+    range: SourceRange;
+}
 export declare class Parser {
     private lexer;
     private currentToken;
     private peekToken;
     private peekNextToken;
     private errors;
+    private diagnostics;
     private noClosingParenthesis;
     constructor(lexer: Lexer, currentToken?: Token, peekToken?: Token, peekNextToken?: Token);
     getErrors(): string[];
+    /** Warnings in source order. Manually supplied tokens without ranges are omitted. */
+    getDiagnostics(): Diagnostic[];
     private nextToken;
     private currentTokenIs;
     private isSpaceOrTab;

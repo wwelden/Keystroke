@@ -4,17 +4,29 @@
 // such as `fs` and `path` so it can be bundled for the browser. The file-based
 // CLI lives in `cli.ts`; tests/library.test.ts enforces this.
 import { Lexer } from './Lexer.js';
-import { Parser } from './Parser.js';
+import { type Diagnostic, Parser } from './Parser.js';
 import { Renderer } from './Renderer.js';
 import { DocumentNode, MarkdownNode } from './Ast.js';
 import { Token, TokenType } from './Token.js';
 
 export { Lexer } from './Lexer.js';
-export { Parser } from './Parser.js';
+export { type Diagnostic, Parser } from './Parser.js';
 export { Renderer } from './Renderer.js';
 export { Token, TokenType } from './Token.js';
 export type { SourcePosition, SourceRange } from './Token.js';
 export * from './Ast.js';
+
+export interface AnalysisResult {
+    ast: DocumentNode;
+    diagnostics: Diagnostic[];
+}
+
+/** Parse once and report recoverable Markdown warnings alongside the AST. */
+export function analyze(markdown: string): AnalysisResult {
+    const parser = new Parser(new Lexer(markdown));
+    const ast = parser.parse();
+    return { ast, diagnostics: parser.getDiagnostics() };
+}
 
 /** Parses Markdown into an AST whose root is a `DocumentNode`. */
 export function parse(markdown: string): DocumentNode {

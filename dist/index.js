@@ -12,6 +12,12 @@ export { Parser } from './Parser.js';
 export { Renderer } from './Renderer.js';
 export { Token, TokenType } from './Token.js';
 export * from './Ast.js';
+/** Parse once and report recoverable Markdown warnings alongside the AST. */
+export function analyze(markdown) {
+    const parser = new Parser(new Lexer(markdown));
+    const ast = parser.parse();
+    return { ast, diagnostics: parser.getDiagnostics() };
+}
 /** Parses Markdown into an AST whose root is a `DocumentNode`. */
 export function parse(markdown) {
     return new Parser(new Lexer(markdown)).parse();
