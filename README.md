@@ -77,6 +77,25 @@ const html = render(ast);
 > Only render Markdown you trust, or sanitize the HTML (for example with
 > DOMPurify) before inserting it into a page.
 
+### Source ranges
+
+Markdown tokens and AST nodes from `tokenize` and `parse` carry a `range`.
+The exported `SourceRange` has inclusive `start` and exclusive `end` positions
+of type `SourcePosition`. Offsets start at zero. Lines and columns start at one.
+Offsets and columns count UTF-16 code units, so a tab counts once and an emoji
+such as 😀 counts twice. CRLF occupies two offsets and starts one new line.
+Manually constructed nodes and tokens may omit the range.
+
+```ts
+const source = '😀 **hello**';
+const range = parse(source).children[2].range!;
+source.slice(range.start.offset, range.end.offset); // "**hello**"
+```
+
+Ranges include delimiters. A list starts at its first marker and includes nested
+items. A fenced code block includes the closing line ending when present.
+The document spans the whole input and EOF is empty at its end.
+
 ### In a Next.js Client Component
 
 ```tsx

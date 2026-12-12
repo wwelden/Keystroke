@@ -1,6 +1,6 @@
 import { Lexer } from "./Lexer.js";
 import { Token, TokenType } from "./Token.js";
-import { Header1Node, Header2Node, Header3Node, Header4Node, Header5Node, Header6Node, ListNode, ListItemNode, ChecklistNode, ChecklistCheckedNode, BlockquoteNode, HorizontalRuleNode, LinkNode, ImageNode, BoldNode, ItalicNode, StrikethroughNode, InlineCodeNode, CodeBlockNode, NewlineNode, DocumentNode, SpaceNode, TabNode, MathNode, SuperscriptNode, SubscriptNode, TextNode } from "./Ast.js";
+import { Header1Node, Header2Node, Header3Node, Header4Node, Header5Node, Header6Node, ListNode, ListItemNode, ListRelatedNode, ChecklistNode, ChecklistCheckedNode, BlockquoteNode, HorizontalRuleNode, LinkNode, ImageNode, BoldNode, ItalicNode, StrikethroughNode, InlineCodeNode, CodeBlockNode, NewlineNode, DocumentNode, SpaceNode, TabNode, MathNode, SuperscriptNode, SubscriptNode, TextNode } from "./Ast.js";
 // An unparenthesized ^ or ~ operand: an optional sign, then a number or a run
 // of letters and digits.
 const SCRIPT_OPERAND = /^[+-]?(?:\d*\.\d+|\d+|[\p{L}\p{N}]+)/u;
@@ -8,6 +8,15 @@ const OPERAND_START = /^(?:[\p{L}\p{N}]|\.\d)/u;
 // Default for the constructor's token params. Shared so each Parser doesn't allocate three.
 const NO_TOKEN = new Token(TokenType.ILLEGAL, '');
 const isNoToken = (token) => token.type === TokenType.ILLEGAL && token.literal === '';
+function located(node, first, end = first.range?.end) {
+    if (first.range && end)
+        node.range = { start: first.range.start, end };
+    return node;
+}
+// Split a single-line token without losing the position of the remainder.
+function advance(start, length) {
+    return { offset: start.offset + length, line: start.line, column: start.column + length };
+}
 export class Parser {
     constructor(lexer, currentToken = NO_TOKEN, peekToken = NO_TOKEN, peekNextToken = NO_TOKEN) {
         // True once hasClosing has found no `)` on the rest of the current line,
@@ -98,7 +107,19 @@ export class Parser {
             level = { indent, list };
             levels.push(level);
         }
-        level.list.items.push(this.parseListItem());
+        const marker = this.currentToken;
+        const item = this.parseListItem();
+        level.list.items.push(item);
+        const end = this.currentToken.range?.start;
+        located(item, marker, end);
+        // The new item extends every enclosing list and its last item.
+        if (marker.range && end) {
+            for (const { list } of levels) {
+                const last = list.items[list.items.length - 1];
+                list.range = { start: list.range?.start ?? marker.range.start, end };
+                last.range = { start: last.range?.start ?? marker.range.start, end };
+            }
+        }
     }
     parseListItem() {
         const marker = this.currentToken;
@@ -125,6 +146,11 @@ export class Parser {
     // Each literal can be open at most once. Keep pending delimiters as
     // text until matched, so an unmatched opener needs no AST repair.
     parseLineInline(node) {
+        // Lists and blockquotes have an empty text child from their constructors.
+        const contentStart = this.currentToken.range?.start;
+        if (contentStart && (node instanceof ListRelatedNode || node instanceof BlockquoteNode)) {
+            node.children[0].range = { start: contentStart, end: contentStart };
+        }
         const open = [];
         const children = node.children;
         const unmatched = (token) => {
@@ -137,16 +163,23 @@ export class Parser {
             const inner = open[open.length - 1]?.token;
             if (token.type !== TokenType.BOLD && token.type !== TokenType.ITALIC &&
                 token.type !== TokenType.STRIKETHROUGH) {
-                children.push(this.parseInlineNode(inner?.type));
+                children.push(located(this.parseInlineNode(inner?.type), token, this.currentToken.range?.start));
                 continue;
             }
             // The lexer splits *** as ** then *. Close * first when it
             // belongs to the innermost span, leaving ** for its parent.
             if (token.type === TokenType.BOLD && inner?.literal === token.literal[0] &&
                 this.peekToken.literal === inner.literal) {
+                const first = token.range?.start;
+                const end = this.peekToken.range?.end;
                 this.nextToken();
                 this.currentToken = token;
-                token = inner;
+                token = new Token(inner.type, inner.literal);
+                if (first && end) {
+                    const split = advance(first, 1);
+                    token.range = { start: first, end: split };
+                    this.currentToken.range = { start: split, end };
+                }
             }
             else {
                 this.nextToken();
@@ -154,7 +187,7 @@ export class Parser {
             const match = open.findIndex(frame => frame.token.literal === token.literal);
             if (match < 0) {
                 open.push({ token, index: children.length });
-                children.push(new TextNode(token, token.literal));
+                children.push(located(new TextNode(token, token.literal), token));
                 continue;
             }
             while (open.length > match + 1)
@@ -163,7 +196,7 @@ export class Parser {
             const span = start.type === TokenType.BOLD ? new BoldNode(start, '') :
                 start.type === TokenType.ITALIC ? new ItalicNode(start, '') : new StrikethroughNode(start, '');
             span.children = children.splice(index + 1);
-            children[index] = span;
+            children[index] = located(span, start, token.range?.end);
         }
         for (const frame of open)
             unmatched(frame.token);
@@ -335,12 +368,14 @@ export class Parser {
         const link = new LinkNode(start, text, url);
         // Only parse images in a link label. A label cannot contain another link.
         if (labelSource) {
-            const label = new Parser(new Lexer(labelSource));
+            const label = new Parser(new Lexer(labelSource, start.range?.end));
             while (!label.currentTokenIs(TokenType.EOF)) {
-                if (label.currentTokenIs(TokenType.IMAGE))
-                    link.children.push(label.parseLink());
+                const first = label.currentToken;
+                if (label.currentTokenIs(TokenType.IMAGE)) {
+                    link.children.push(located(label.parseLink(), first, label.currentToken.range?.start));
+                }
                 else {
-                    link.children.push(label.parseText());
+                    link.children.push(located(label.parseText(), first));
                     label.nextToken();
                 }
             }
@@ -351,6 +386,7 @@ export class Parser {
         const math = new MathNode(this.currentToken, '');
         this.nextToken(); // Move past opening $
         while (!this.currentTokenIs(TokenType.MATH) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
+            const first = this.currentToken;
             switch (this.currentToken.type) {
                 case TokenType.SUPERSCRIPT:
                     math.children.push(this.parseSuperscript());
@@ -367,6 +403,7 @@ export class Parser {
                     this.nextToken();
                     break;
             }
+            located(math.children[math.children.length - 1], first, this.currentToken.range?.start);
         }
         if (this.currentTokenIs(TokenType.MATH)) {
             this.nextToken(); // Move past closing $
@@ -454,7 +491,10 @@ export class Parser {
             this.nextToken();
         }
         else {
+            const range = this.currentToken.range;
             this.currentToken = new Token(TokenType.TEXT, rest);
+            if (range)
+                this.currentToken.range = { start: advance(range.start, operand.length), end: range.end };
         }
         return operand;
     }
@@ -465,11 +505,13 @@ export class Parser {
         while (!this.currentTokenIs(TokenType.INLINE_CODE) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
             // In a code span a backslash is literal and cannot escape the closing tick.
             if (this.currentToken.literal === '\\`') {
-                code.children.push(new TextNode(this.currentToken, '\\'));
+                const slash = new TextNode(this.currentToken, '\\');
+                const start = this.currentToken.range?.start;
+                code.children.push(located(slash, this.currentToken, start && advance(start, 1)));
                 this.nextToken();
                 return code;
             }
-            code.children.push(new TextNode(this.currentToken, this.currentToken.literal));
+            code.children.push(located(new TextNode(this.currentToken, this.currentToken.literal), this.currentToken));
             this.nextToken(); // Ensure token advancement
         }
         if (this.currentTokenIs(TokenType.INLINE_CODE)) {
@@ -486,6 +528,7 @@ export class Parser {
         return new CodeBlockNode(this.currentToken, this.currentToken.literal, this.currentToken.language);
     }
     parse() {
+        const start = this.currentToken;
         const documentNode = new DocumentNode();
         const levels = [];
         while (this.currentToken.type !== TokenType.EOF) {
@@ -495,7 +538,8 @@ export class Parser {
             while (this.isSpaceOrTab(this.currentToken)) {
                 const tab = this.currentTokenIs(TokenType.TAB);
                 indent += tab ? 4 - indent % 4 : 1;
-                documentNode.children.push(tab ? new TabNode(this.currentToken) : new SpaceNode(this.currentToken));
+                const space = tab ? new TabNode(this.currentToken) : new SpaceNode(this.currentToken);
+                documentNode.children.push(located(space, this.currentToken));
                 this.nextToken();
             }
             if (this.currentTokenIs(TokenType.EOF))
@@ -508,6 +552,7 @@ export class Parser {
                 continue;
             }
             levels.length = 0;
+            const first = this.currentToken;
             let node = null;
             // Inline sub-parsers leave currentToken on the first token after
             // the construct, so the loop must not advance again for them.
@@ -540,12 +585,13 @@ export class Parser {
                     break;
             }
             if (node) {
-                documentNode.children.push(node);
+                const end = first === this.currentToken ? first.range?.end : this.currentToken.range?.start;
+                documentNode.children.push(located(node, first, end));
             }
             if (!consumedOwnTokens) {
                 this.nextToken();
             }
         }
-        return documentNode;
+        return located(documentNode, start, this.currentToken.range?.start);
     }
 }
