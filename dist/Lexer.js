@@ -5,10 +5,21 @@ const ORDERED_MARKER = /\d{1,9}\.(?=[ \t\r\n]|$)/y;
 // underscore run between them intraword.
 const WORD_CHAR = /^[\p{L}\p{N}]/u;
 export class Lexer {
-    constructor(input) {
+    constructor(input, origin = { offset: 0, line: 1, column: 1 }) {
+        this.origin = origin;
         // True until the first non-space/tab token of a line. Block markers
         // (headers, blockquotes, lists, rules, checklists) only count here.
         this.atLineStart = true;
+        this.lines = [{ normalized: 0, original: 0 }];
+        this.lineIndex = 0;
+        // Keep both coordinates so a CRLF still occupies two source units.
+        let removed = 0;
+        const breaks = /\r\n?|\n/g;
+        let match;
+        while ((match = breaks.exec(input))) {
+            removed += match[0].length - 1;
+            this.lines.push({ normalized: breaks.lastIndex - removed, original: breaks.lastIndex });
+        }
         // '\0' marks end of input below, so a NUL in the source would end
         // the scan early. CommonMark replaces U+0000 with U+FFFD anyway.
         // CRLF and lone CR line endings become LF, so a bare `\r` still ends a line.
@@ -82,8 +93,25 @@ export class Lexer {
         }
         return this.input.slice(position, this.position);
     }
+    sourcePosition() {
+        const index = Math.min(this.position, this.input.length);
+        // Lookahead can rewind the lexer. Normally the cursor stays on one line.
+        while (this.lines[this.lineIndex].normalized > index)
+            this.lineIndex--;
+        while (this.lines[this.lineIndex + 1]?.normalized <= index)
+            this.lineIndex++;
+        const line = this.lines[this.lineIndex];
+        const column = index - line.normalized;
+        return {
+            offset: this.origin.offset + line.original + column,
+            line: this.origin.line + this.lineIndex,
+            column: (this.lineIndex ? 1 : this.origin.column) + column,
+        };
+    }
     nextToken() {
+        const start = this.sourcePosition();
         const token = this.readToken();
+        token.range = { start, end: this.sourcePosition() };
         // A code block consumes its closing fence's newline, so the next
         // token starts a line too.
         if (token.type === TokenType.NEWLINE || token.type === TokenType.CODE_BLOCK) {

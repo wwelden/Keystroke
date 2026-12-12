@@ -4,6 +4,7 @@ export { Lexer } from './Lexer.js';
 export { Parser } from './Parser.js';
 export { Renderer } from './Renderer.js';
 export { Token, TokenType } from './Token.js';
+export type { SourcePosition, SourceRange } from './Token.js';
 export * from './Ast.js';
 /** Parses Markdown into an AST whose root is a `DocumentNode`. */
 export declare function parse(markdown: string): DocumentNode;

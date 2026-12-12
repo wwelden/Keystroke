@@ -1,7 +1,8 @@
-import { Token, TokenType } from "./Token.js";
+import { SourceRange, Token, TokenType } from "./Token.js";
 export declare abstract class MarkdownNode {
     type: TokenType;
     value: string;
+    range?: SourceRange;
     constructor(type: TokenType, value: string);
     children: MarkdownNode[];
 }

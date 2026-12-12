@@ -42,9 +42,21 @@ export declare enum TokenType {
     LEFT_BRACE = "LEFT_BRACE",
     RIGHT_BRACE = "RIGHT_BRACE"
 }
+/** UTF-16 units in the original input. Offset starts at 0, line and column at 1. */
+export interface SourcePosition {
+    readonly offset: number;
+    readonly line: number;
+    readonly column: number;
+}
+/** Includes start and excludes end, as in String.slice. */
+export interface SourceRange {
+    readonly start: SourcePosition;
+    readonly end: SourcePosition;
+}
 export declare class Token {
     type: TokenType;
     literal: string;
     language?: string | undefined;
+    range?: SourceRange;
     constructor(type: TokenType, literal: string, language?: string | undefined);
 }
