@@ -242,16 +242,23 @@ $e^(i*pi) + 1 = 0$
     // ── Under the hood ─────────────────────────────────────────────
     // Flat rows keep the DOM shallow even for deeply nested lists. The
     // count includes collapsed descendants, excluding spaces and newlines.
+    const astOut = $('ast-out');
+    let astEntries = [];
+    let currentRow = null;
+
     function astLines(root) {
+        astEntries = [];
         const lines = [];
         const pending = [{ node: root, depth: 0 }];
         while (pending.length) {
-            const { node, depth } = pending.pop();
+            const { node, depth, parent } = pending.pop();
+            const index = astEntries.length;
+            astEntries.push({ range: node.range, parent });
             const children = (node.children || []).filter(child =>
                 child.type !== 'SPACE' && child.type !== 'NEWLINE');
             if (node.footnotes) children.push(...node.footnotes);
             for (let i = children.length - 1; i >= 0; i--) {
-                pending.push({ node: children[i], depth: depth + 1 });
+                pending.push({ node: children[i], depth: depth + 1, parent: index });
             }
             const raw = String(node.text || node.value || '');
             const value = raw.split(/[\n\r\u2028\u2029]/).map(line => line.trim())
@@ -259,31 +266,109 @@ $e^(i*pi) + 1 = 0$
             const preview = value ? ' ' + escapeHtml(value) : '';
             const title = raw !== value ? ` title="${escapeHtml(raw)}"` : '';
             const count = children.length;
-            const tag = count ? 'button' : 'div';
             const label = `${node.type} ${value}, ${count} ${count === 1 ? 'child' : 'children'}`;
-            const toggle = count ? ` type="button" aria-expanded="true" aria-label="${escapeHtml(label)}" data-count="${count}"` : '';
+            const toggle = count ? `<button class="ast-toggle" type="button" aria-expanded="true" aria-label="${escapeHtml(label)}"></button>` : '';
             const indent = Math.min(depth, 12);
-            lines.push(`<${tag} class="ast-row" data-depth="${depth}" style="--depth:${indent}"${toggle}${title}>` +
-                `${'  '.repeat(indent)}<b>${escapeHtml(node.type)}</b>${preview}\n</${tag}>`);
+            const badge = count ? ` data-count="${count}"` : '';
+            lines.push(`<div class="ast-row" data-depth="${depth}" style="--depth:${indent}">${toggle}` +
+                `<button class="ast-source" type="button" data-index="${index}"${badge}${title}>` +
+                `${'  '.repeat(indent)}<b>${escapeHtml(node.type)}</b>${preview}\n</button></div>`);
         }
         return lines;
     }
 
-    $('ast-out').addEventListener('click', event => {
-        const button = event.target.closest('button.ast-row');
-        if (!button) return;
-        const expand = button.getAttribute('aria-expanded') !== 'true';
+    function setBranch(button, expand) {
         button.setAttribute('aria-expanded', String(expand));
-        const depth = Number(button.dataset.depth);
+        const branch = button.parentElement;
+        const depth = Number(branch.dataset.depth);
         let collapsedAt = Infinity;
-        for (let row = button.nextElementSibling; row; row = row.nextElementSibling) {
+        for (let row = branch.nextElementSibling; row; row = row.nextElementSibling) {
             const level = Number(row.dataset.depth);
             if (level <= depth) break;
-            // Reopening an ancestor preserves branches the reader closed.
             row.hidden = !expand || level > collapsedAt;
-            if (!row.hidden) collapsedAt = row.getAttribute('aria-expanded') === 'false' ? level : Infinity;
+            if (!row.hidden) collapsedAt = row.firstElementChild.getAttribute('aria-expanded') === 'false' ? level : Infinity;
         }
+    }
+
+    function markRow(row) {
+        currentRow?.removeAttribute('aria-current');
+        currentRow = row;
+        row?.setAttribute('aria-current', 'true');
+    }
+
+    function syncCaret() {
+        if (!isOpen('hood') || hoodShown.md !== editor.value || document.activeElement !== editor) return;
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        let best = -1;
+        let size = Infinity;
+        for (let i = 0; i < astEntries.length; i++) {
+            const range = astEntries[i].range;
+            if (!range) continue;
+            const from = range.start.offset, to = range.end.offset;
+            // Use half-open ranges except for a caret at the end of the document.
+            if (from > start || to < end || (to === start && start !== editor.value.length)) continue;
+            if (to - from <= size) {
+                best = i;
+                size = to - from;
+            }
+        }
+        const row = astOut.children[best];
+        if (!row || row === currentRow && !row.hidden) return;
+        if (row.hidden) {
+            const ancestors = [];
+            for (let i = astEntries[best].parent; i !== undefined; i = astEntries[i].parent) {
+                ancestors.push(astOut.children[i].firstElementChild);
+            }
+            for (const button of ancestors.reverse()) {
+                if (button.getAttribute('aria-expanded') === 'false') setBranch(button, true);
+            }
+        }
+        markRow(row);
+        row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    // The highlight overlay and textarea share wrapping and font metrics.
+    // Measure the requested offset there so even wrapped lines scroll correctly.
+    function revealSource(start) {
+        const walker = document.createTreeWalker(highlightEl, NodeFilter.SHOW_TEXT);
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+            if (start >= text.length) {
+                start -= text.length;
+                continue;
+            }
+            const caret = document.createRange();
+            caret.setStart(text, start);
+            caret.collapse(true);
+            const top = caret.getBoundingClientRect().top - highlightEl.getBoundingClientRect().top;
+            editor.scrollTop = highlightEl.scrollTop + top - 20;
+            break;
+        }
+    }
+
+    astOut.addEventListener('click', event => {
+        const toggle = event.target.closest('.ast-toggle');
+        if (toggle) return setBranch(toggle, toggle.getAttribute('aria-expanded') !== 'true');
+        const button = event.target.closest('.ast-source');
+        if (!button || hoodShown.md !== editor.value) return;
+        const range = astEntries[button.dataset.index]?.range;
+        if (!range) return;
+        if (body.dataset.mode === 'proof') {
+            chosenMode = 'write';
+            applyMode();
+        }
+        if (narrow.matches || hood.getBoundingClientRect().top < editor.getBoundingClientRect().top + 60) {
+            setOpen('hood', false);
+        }
+        editor.focus({ preventScroll: true });
+        editor.setSelectionRange(range.start.offset, range.end.offset);
+        markRow(button.parentElement);
+        revealSource(range.start.offset);
     });
+    editor.addEventListener('selectionchange', syncCaret);
+    editor.addEventListener('select', syncCaret);
+    editor.addEventListener('click', syncCaret);
+    editor.addEventListener('keyup', syncCaret);
 
     // Long streams are shown a page at a time so typing stays responsive.
     // When tokens are hidden the panel says so and offers to show the rest.
@@ -350,12 +435,15 @@ $e^(i*pi) + 1 = 0$
     function renderHood(md, html) {
         if (md !== hoodShown.md) {
             hoodShown.md = null;
+            markRow(null);
+            astEntries = [];
             try {
                 renderTokens(md);
                 const lines = astLines(parseFor(md));
                 $('ast-out').innerHTML = lines.join('');
                 $('ast-count').textContent = lines.length;
                 hoodShown.md = md;
+                syncCaret();
             } catch (err) {
                 $('ast-out').textContent = `Could not parse: ${err}`;
             }
@@ -451,6 +539,7 @@ $e^(i*pi) + 1 = 0$
 
     let pending;
     editor.addEventListener('input', () => {
+        markRow(null);
         unsavedEdit = true;
         cancelAnimationFrame(pending);
         pending = requestAnimationFrame(update);

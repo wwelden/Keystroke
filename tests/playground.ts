@@ -33,6 +33,16 @@ class FakeElement {
     value = '';
     srcdoc = '';
     scrollTop = 0;
+    selectionStart = 0;
+    selectionEnd = 0;
+    children: FakeElement[] = [];
+    attributes = new Map<string, string>();
+    scrollIntoView() {}
+    getBoundingClientRect() { return { top: 0 }; }
+    setSelectionRange(start: number, end: number) {
+        this.selectionStart = start;
+        this.selectionEnd = end;
+    }
     clientWidth = 0;
     inert = false;
     contentDocument = null;
@@ -66,7 +76,8 @@ class FakeElement {
         for (const listener of this.listeners.get(type) ?? []) listener({ type, ...event });
     }
     add(option: unknown, index: number) { this.options.splice(index, 0, option); }
-    setAttribute() {}
+    setAttribute(name: string, value: string) { this.attributes.set(name, value); }
+    removeAttribute(name: string) { this.attributes.delete(name); }
     focus() {}
     contains() { return false; }
     querySelector() { return null; }
@@ -109,6 +120,7 @@ export function loadPlayground(options: {
     let frame: (() => void) | null = null;
     const media = { matches: false, addEventListener() {} };
 
+    let focused: FakeElement | null = null;
     const parser = { failOn: options.failParseOf };
     const parse = (md: string) => {
         if (md === parser.failOn) throw new Error('parser bug');
@@ -121,12 +133,14 @@ export function loadPlayground(options: {
         document: {
             documentElement: new FakeElement(),
             body: new FakeElement(),
-            activeElement: null,
+            get activeElement() { return focused; },
+            createTreeWalker: () => ({ nextNode: () => null }),
             getElementById: byId,
             querySelectorAll: () => [],
             addEventListener() {},
             execCommand: () => false,
         },
+        NodeFilter: { SHOW_TEXT: 4 },
         performance: { now: () => 0 },
         requestAnimationFrame: (callback: () => void) => { frame = callback; return 1; },
         cancelAnimationFrame: () => { frame = null; },
@@ -141,6 +155,11 @@ export function loadPlayground(options: {
     return {
         editor,
         storage,
+        moveCaret(offset: number) {
+            focused = editor;
+            editor.setSelectionRange(offset, offset);
+            editor.dispatch('selectionchange');
+        },
         /** Set `failOn` to change which text the parser throws on; undefined stops it failing. */
         parser,
         saveState: byId('save-state'),
