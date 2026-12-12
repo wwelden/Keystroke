@@ -1,3 +1,4 @@
+import { FootnoteNode, FootnoteReferenceNode } from './Ast.js';
 export function normalizeLabel(label) {
     return label.trim().replace(/\s+/g, ' ').toLowerCase();
 }
@@ -9,14 +10,42 @@ export function destination(source) {
 }
 export class References {
     constructor() {
+        this.notes = new Map();
+        this.used = [];
         this.lines = new Set();
         this.links = new Map();
+    }
+    cite(label) {
+        const key = normalizeLabel(label);
+        const note = this.notes.get(key);
+        if (!note)
+            return;
+        if (!note.node) {
+            note.node = new FootnoteNode(key, this.used.length + 1);
+            this.used.push(note);
+        }
+        return new FootnoteReferenceNode(key, note.node.number, ++note.node.references);
     }
     collect(lexer) {
         for (const { line, text } of lexer.definitionCandidates()) {
             const match = /^ {0,3}\[([^\[\]]+)\]:[ \t]*(.*)$/.exec(text);
-            if (!match || match[1].startsWith('^'))
+            if (!match)
                 continue;
+            if (match[1].startsWith('^')) {
+                const key = normalizeLabel(match[1].slice(1));
+                if (!key)
+                    continue;
+                let last = line;
+                while (/^(?: {4}|\t)/.test(lexer.lineText(last + 1)))
+                    last++;
+                if (!match[2] && last === line)
+                    continue;
+                for (let i = line; i <= last; i++)
+                    this.lines.add(i);
+                if (!this.notes.has(key))
+                    this.notes.set(key, { line, last, prefix: text.length - match[2].length });
+                continue;
+            }
             const key = normalizeLabel(match[1]);
             const target = destination(match[2]);
             if (!key || !target)

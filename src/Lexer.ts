@@ -56,6 +56,11 @@ export class Lexer {
         }
     }
 
+    public lineStart(line: number): SourcePosition {
+        const index = line - this.origin.line;
+        return { line, column: index ? 1 : this.origin.column, offset: this.origin.offset + this.lines[index].original };
+    }
+
     /** Read a normalized source line without advancing token lookahead. */
     public lineText(line: number): string {
         const index = line - this.origin.line;

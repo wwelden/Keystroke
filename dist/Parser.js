@@ -352,6 +352,9 @@ export class Parser {
         this.nextToken();
         const labelSource = text.includes('![') && !image ? raw.slice(1, -1) : '';
         if (!this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) {
+            if (!image && raw.startsWith('[^')) {
+                return this.references.cite(text.slice(1)) ?? new TextNode(start, raw);
+            }
             if (!this.references.links.size)
                 return new TextNode(start, raw);
             let label = text;
@@ -593,6 +596,39 @@ export class Parser {
             this.nextToken();
         return end;
     }
+    parseFragment(parent, text, position) {
+        const parser = new Parser(Lexer.inline(text, position));
+        parser.references = this.references;
+        parser.parseLineInline(parent);
+        for (const error of parser.errors)
+            this.errors.push(error);
+        for (const warning of parser.diagnostics)
+            this.diagnostics.push(warning);
+    }
+    parseFootnotes(document) {
+        // Citing another note can extend the queue. Each definition enters it
+        // at most once, so circular references do not recurse.
+        for (const definition of this.references.used) {
+            const note = definition.node;
+            const { line, last, prefix } = definition;
+            const start = this.lexer.lineStart(line);
+            let end = start;
+            for (let i = line; i <= last; i++) {
+                const source = this.lexer.lineText(i);
+                const origin = this.lexer.lineStart(i);
+                const indent = i === line ? prefix : source.startsWith('\t') ? 1 : 4;
+                if (i > line && note.children.length) {
+                    const newline = new NewlineNode(new Token(TokenType.NEWLINE, '\n'));
+                    newline.range = { start: end, end: origin };
+                    note.children.push(newline);
+                }
+                this.parseFragment(note, source.slice(indent), advance(origin, indent));
+                end = advance(origin, source.length);
+            }
+            note.range = { start, end };
+            document.footnotes.push(note);
+        }
+    }
     tableRow(cells, columns, header) {
         const start = this.currentToken.range.start;
         const end = this.consumeLine();
@@ -604,15 +640,8 @@ export class Parser {
             const position = source ? advance(start, source.offset) : end;
             const text = source?.text ?? '';
             cell.range = { start: position, end: advance(position, text.length) };
-            if (text) {
-                const parser = new Parser(Lexer.inline(text, position));
-                parser.references = this.references;
-                parser.parseLineInline(cell);
-                for (const error of parser.errors)
-                    this.errors.push(error);
-                for (const warning of parser.diagnostics)
-                    this.diagnostics.push(warning);
-            }
+            if (text)
+                this.parseFragment(cell, text, position);
             row.children.push(cell);
         }
         return row;
@@ -726,6 +755,7 @@ export class Parser {
                 this.nextToken();
             }
         }
+        this.parseFootnotes(documentNode);
         return located(documentNode, start, this.currentToken.range?.start);
     }
 }

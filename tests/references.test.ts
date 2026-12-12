@@ -35,5 +35,5 @@ test('cell references and their original ranges survive CRLF', () => {
 
 test('malformed definitions and footnote syntax are not link definitions', () => {
     expect(compile('[x]: /one bad title\n[x]')).not.toContain('<a ');
-    expect(compile('[^x]: /note\n[^x]')).not.toContain('<a ');
+    expect(compile('[^x]: /note\n[^x]')).not.toContain('href="/note"');
 });

@@ -242,9 +242,24 @@ export class EOFNode extends MarkdownNode {
         super(TokenType.EOF, token.literal);
     }
 }
+export class FootnoteReferenceNode extends MarkdownNode {
+    constructor(label, number, occurrence) {
+        super(TokenType.FOOTNOTE_REFERENCE, label);
+        this.number = number;
+        this.occurrence = occurrence;
+    }
+}
+export class FootnoteNode extends MarkdownNode {
+    constructor(label, number) {
+        super(TokenType.FOOTNOTE, label);
+        this.number = number;
+        this.references = 0;
+    }
+}
 export class DocumentNode extends MarkdownNode {
     constructor(children = []) {
         super(TokenType.DOCUMENT, "document");
+        this.footnotes = [];
         this.children = children;
     }
 }

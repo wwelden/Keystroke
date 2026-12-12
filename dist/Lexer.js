@@ -51,6 +51,10 @@ export class Lexer {
                 yield { line, text };
         }
     }
+    lineStart(line) {
+        const index = line - this.origin.line;
+        return { line, column: index ? 1 : this.origin.column, offset: this.origin.offset + this.lines[index].original };
+    }
     /** Read a normalized source line without advancing token lookahead. */
     lineText(line) {
         const index = line - this.origin.line;

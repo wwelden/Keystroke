@@ -88,8 +88,26 @@ export class Renderer {
                 return `<span>[</span>`;
             case TokenType.LEFT_PARENTHESIS:
                 return `(${this.renderChildren(node)})`;
-            case TokenType.DOCUMENT:
-                return this.renderChildren(node);
+            case TokenType.FOOTNOTE_REFERENCE: {
+                const { number, occurrence } = node;
+                return `<sup id="fnref-${number}-${occurrence}"><a href="#fn-${number}" aria-label="Footnote ${number}">${number}</a></sup>`;
+            }
+            case TokenType.FOOTNOTE: {
+                const { number, references } = node;
+                let content = this.renderChildren(node);
+                for (let i = 1; i <= references; i++) {
+                    content += ` <a href="#fnref-${number}-${i}" aria-label="Back to reference ${number}.${i}">↩</a>`;
+                }
+                return `<li id="fn-${number}">${content}</li>\n`;
+            }
+            case TokenType.DOCUMENT: {
+                const body = this.renderChildren(node);
+                const notes = node.footnotes;
+                if (!notes?.length)
+                    return body;
+                return body + '<section class="footnotes" aria-label="Footnotes">\n<ol>\n' +
+                    notes.map(note => this.render(note)).join('') + '</ol>\n</section>\n';
+            }
             case TokenType.ITALIC:
                 return `<i>${this.renderChildren(node)}</i>`;
             case TokenType.STRIKETHROUGH:

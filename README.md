@@ -47,6 +47,22 @@ references remain literal. Inline destinations take priority. Both inline and
 reference destinations support optional double-quoted, single-quoted or
 parenthesized titles and use the same link and image URL rules.
 
+### Footnotes
+
+```md
+A claim[^source] and a second citation[^source].
+
+[^source]: See **Appendix A**.
+    This line continues the same note.
+```
+
+Notes are numbered by first use and appear at the end of the document.
+Each citation gets its own return link. Continue a definition on immediately
+following lines with four spaces or a tab. Inline Markdown works inside notes.
+Labels follow the same normalization as reference links. The first definition
+wins, unused notes stay hidden, and missing references remain literal.
+The AST exposes used definitions in `DocumentNode.footnotes` in display order.
+
 ### Pipe tables
 
 ```md

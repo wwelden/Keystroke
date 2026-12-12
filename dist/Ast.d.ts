@@ -158,7 +158,18 @@ export declare class IllegalNode extends MarkdownNode {
 export declare class EOFNode extends MarkdownNode {
     constructor(token: Token);
 }
+export declare class FootnoteReferenceNode extends MarkdownNode {
+    number: number;
+    occurrence: number;
+    constructor(label: string, number: number, occurrence: number);
+}
+export declare class FootnoteNode extends MarkdownNode {
+    number: number;
+    references: number;
+    constructor(label: string, number: number);
+}
 export declare class DocumentNode extends MarkdownNode {
+    footnotes: FootnoteNode[];
     children: MarkdownNode[];
     constructor(children?: MarkdownNode[]);
 }
