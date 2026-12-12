@@ -5,6 +5,11 @@ A markdown parser and compiler written in TypeScript
 
 **Live demo:** https://keystroke-xi.vercel.app — type Markdown and watch the rendered output, generated HTML, token stream, and AST update as you go.
 
+The playground underlines unmatched delimiters and lists warnings above the
+editor while continuing to render the preview. Select a warning to jump to
+its source. From the editor, Shift+Tab reaches the last warning and Enter
+selects the affected text. Correcting the Markdown clears the warning.
+
 Open **Under the hood** to explore the syntax tree. Each branch shows its
 direct child count, excluding spaces and newlines. Use the chevron to toggle
 a branch or select a node label to highlight its Markdown in the editor.

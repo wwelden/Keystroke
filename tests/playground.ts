@@ -45,6 +45,7 @@ class FakeElement {
     }
     clientWidth = 0;
     inert = false;
+    hidden = false;
     contentDocument = null;
     options: unknown[] = [];
     /** How many times textContent was assigned: a live region is announced on each write. */
@@ -121,14 +122,19 @@ export function loadPlayground(options: {
     const media = { matches: false, addEventListener() {} };
 
     let focused: FakeElement | null = null;
-    const parser = { failOn: options.failParseOf };
+    const parser = { failOn: options.failParseOf, analyses: 0 };
+    const analyze = (md: string) => {
+        parser.analyses++;
+        if (md === parser.failOn) throw new Error('parser bug');
+        return Keystroke.analyze(md);
+    };
     const parse = (md: string) => {
         if (md === parser.failOn) throw new Error('parser bug');
         return Keystroke.parse(md);
     };
 
     vm.runInNewContext(readFileSync(APP_JS, 'utf8'), {
-        Keystroke: { ...Keystroke, parse },
+        Keystroke: { ...Keystroke, parse, analyze },
         localStorage: storage,
         document: {
             documentElement: new FakeElement(),
