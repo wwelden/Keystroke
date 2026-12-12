@@ -129,10 +129,11 @@ export class ImageNode extends MarkdownNode {
     }
 }
 export class LinkNode extends MarkdownNode {
-    constructor(token, text, url) {
+    constructor(token, text, url, title) {
         super(TokenType.LINK, token.literal);
         this.text = text;
         this.url = url;
+        this.title = title;
     }
 }
 export class MathNode extends MarkdownNode {

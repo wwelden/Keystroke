@@ -1,3 +1,4 @@
+import { destination, Destination, normalizeLabel, References } from "./References.js";
 import { autolink } from "./Autolink.js";
 import { alignments, CellSource, splitRow } from "./Table.js";
 import { Lexer } from "./Lexer.js";
@@ -68,6 +69,7 @@ export class Parser {
     private currentToken: Token;
     private peekToken: Token;
     private peekNextToken: Token;
+    private references = new References();
     private errors: string[];
     private diagnostics: Diagnostic[] = [];
     // True once hasClosing has found no `)` on the rest of the current line,
@@ -393,8 +395,7 @@ export class Parser {
     }
 
     // Link text and URL stop at the end of the line, so an unclosed `[`
-    // can't swallow the lines (or list items) after it. Brackets that aren't
-    // `[text](url)` (no `]`, or no `(` right after it) stay literal text.
+    // can't swallow the lines (or list items) after it.
     private parseLink(): LinkNode | ImageNode | TextNode {
         const start = this.currentToken;
         const image = start.type === TokenType.IMAGE;
@@ -415,10 +416,30 @@ export class Parser {
         if (!this.currentTokenIs(TokenType.RIGHT_BRACKET)) return new TextNode(start, raw);
         raw += ']';
         this.nextToken();
-        if (!this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) return new TextNode(start, raw);
+        const labelSource = text.includes('![') && !image ? raw.slice(1, -1) : '';
+        if (!this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) {
+            if (!this.references.links.size) return new TextNode(start, raw);
+            let label = text;
+            const position = this.currentToken.range?.start;
+            if (position && this.currentTokenIs(TokenType.LEFT_BRACKET)) {
+                const line = this.lexer.lineText(position.line);
+                const suffix = /^\[([^\[\]]*)\]/.exec(line.slice(this.lexer.lineIndexOf(position)));
+                if (suffix) {
+                    label = suffix[1] || text;
+                    // A missing full reference must not consume a subsequent inline link.
+                    if (!this.references.links.has(normalizeLabel(label))) return new TextNode(start, raw);
+                    raw += suffix[0];
+                    const end = position.offset + suffix[0].length;
+                    while (this.currentToken.range!.start.offset < end && !this.currentTokenIs(TokenType.EOF)) {
+                        this.nextToken();
+                    }
+                }
+            }
+            const target = this.references.links.get(normalizeLabel(label));
+            return target ? this.makeLink(start, text, labelSource, target) : new TextNode(start, raw);
+        }
 
         // Parentheses inside a destination must balance before the outer ).
-        const labelSource = text.includes('![') && !image ? raw.slice(1, -1) : '';
         raw += '(';
         let url = '';
         let depth = 0;
@@ -427,11 +448,11 @@ export class Parser {
         this.nextToken();
         while (!this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
             const literal = this.currentToken.literal;
-            // Quoted image titles can contain unmatched parentheses. A
+            // Quoted titles can contain unmatched parentheses. A
             // quote may share a TEXT token with the first or last word.
             if (quote) {
                 if (literal.endsWith(quote) && literal[0] !== '\\') quote = '';
-            } else if (image && !depth && afterSpace &&
+            } else if (!depth && afterSpace &&
                 (literal[0] === '"' || literal[0] === "'")) {
                 if (!literal.slice(1).endsWith(literal[0])) quote = literal[0];
             } else if (this.currentTokenIs(TokenType.LEFT_PARENTHESIS)) {
@@ -448,16 +469,18 @@ export class Parser {
         if (this.currentTokenIs(TokenType.RIGHT_PARENTHESIS)) this.nextToken();
         else if (image) return new TextNode(start, raw);
 
-        if (image) {
-            const parts = /^(\S+?)(?:[ \t]+(?:"([^"]*)"|'([^']*)'|\(([^()]*)\)))?$/.exec(url.trim());
-            if (!parts) return new TextNode(start, raw + ')');
-            return new ImageNode(start, text, parts[1], parts[2] ?? parts[3] ?? parts[4]);
-        }
+        const target = destination(url);
+        if (!target && image) return new TextNode(start, raw + ')');
+        return this.makeLink(start, text, labelSource, target ?? { url });
+    }
 
-        const link = new LinkNode(start, text, url);
+    private makeLink(start: Token, text: string, labelSource: string, target: Destination): LinkNode | ImageNode {
+        if (start.type === TokenType.IMAGE) return new ImageNode(start, text, target.url, target.title);
+        const link = new LinkNode(start, text, target.url, target.title);
         // Only parse images in a link label. A label cannot contain another link.
         if (labelSource) {
             const label = new Parser(new Lexer(labelSource, start.range?.end));
+            label.references = this.references;
             while (!label.currentTokenIs(TokenType.EOF)) {
                 const first = label.currentToken;
                 if (label.currentTokenIs(TokenType.IMAGE)) {
@@ -628,7 +651,7 @@ export class Parser {
         return new CodeBlockNode(this.currentToken, this.currentToken.literal, this.currentToken.language);
     }
 
-    private consumeTableLine(): SourcePosition | undefined {
+    private consumeLine(): SourcePosition | undefined {
         while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
             this.nextToken();
         }
@@ -639,7 +662,7 @@ export class Parser {
 
     private tableRow(cells: CellSource[], columns: TableAlignment[], header: boolean): TableRowNode {
         const start = this.currentToken.range!.start;
-        const end = this.consumeTableLine()!;
+        const end = this.consumeLine()!;
         const row = new TableRowNode(header);
         row.range = { start, end };
         for (let i = 0; i < columns.length; i++) {
@@ -650,6 +673,7 @@ export class Parser {
             cell.range = { start: position, end: advance(position, text.length) };
             if (text) {
                 const parser = new Parser(Lexer.inline(text, position));
+                parser.references = this.references;
                 parser.parseLineInline(cell);
                 for (const error of parser.errors) this.errors.push(error);
                 for (const warning of parser.diagnostics) this.diagnostics.push(warning);
@@ -669,10 +693,11 @@ export class Parser {
 
         const table = new TableNode();
         table.children.push(this.tableRow(header, columns, true));
-        let end = this.consumeTableLine()!; // delimiter row
+        let end = this.consumeLine()!; // delimiter row
         // Bound expansion from very wide headers followed by many short rows.
         let padding = 0;
         while (!this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
+            if (this.references.lines.has(this.currentToken.range!.start.line)) break;
             const line = this.lexer.lineText(this.currentToken.range!.start.line);
             if (/^\s*(?:#{1,6}(?:\s|$)|>|[-*]\s|\d{1,9}\.\s|`{3,})/.test(line)) break;
             const cells = splitRow(line);
@@ -689,10 +714,16 @@ export class Parser {
 
     public parse(): DocumentNode {
         const start = this.currentToken;
+        this.references.collect(this.lexer);
         const documentNode = new DocumentNode();
         const levels: ListLevel[] = [];
 
         while (this.currentToken.type !== TokenType.EOF) {
+            if (this.references.lines.has(this.currentToken.range?.start.line ?? -1)) {
+                levels.length = 0;
+                this.consumeLine();
+                continue;
+            }
             // Preserve indentation as prose unless a list marker follows it.
             const lineStart = documentNode.children.length;
             let indent = 0;

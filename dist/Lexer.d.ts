@@ -9,6 +9,10 @@ export declare class Lexer {
     private readonly lines;
     private lineIndex;
     constructor(input: string, origin?: SourcePosition);
+    definitionCandidates(): Generator<{
+        line: number;
+        text: string;
+    }>;
     /** Read a normalized source line without advancing token lookahead. */
     lineText(line: number): string;
     /** Map original columns to indices in a possibly embedded line (e.g. a table cell). */

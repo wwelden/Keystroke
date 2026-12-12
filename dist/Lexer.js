@@ -34,6 +34,23 @@ export class Lexer {
         this.ch = '';
         this.readChar(); // Initialize the first character
     }
+    // Only scan documents with potential definitions. Reuse fence tokenization
+    // so examples inside code cannot supply destinations for surrounding prose.
+    *definitionCandidates() {
+        if (!this.input.includes(']:'))
+            return;
+        const scan = new Lexer(this.input, this.origin);
+        let previous = -1;
+        for (let token = scan.nextToken(); token.type !== TokenType.EOF; token = scan.nextToken()) {
+            const line = token.range.start.line;
+            if (line === previous)
+                continue;
+            previous = line;
+            const text = this.lineText(line);
+            if (/^ {0,3}\[/.test(text))
+                yield { line, text };
+        }
+    }
     /** Read a normalized source line without advancing token lookahead. */
     lineText(line) {
         const index = line - this.origin.line;

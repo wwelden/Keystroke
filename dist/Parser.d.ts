@@ -11,6 +11,7 @@ export declare class Parser {
     private currentToken;
     private peekToken;
     private peekNextToken;
+    private references;
     private errors;
     private diagnostics;
     private noClosingParenthesis;
@@ -41,6 +42,7 @@ export declare class Parser {
     private parseBlockquote;
     private parseHorizontalRule;
     private parseLink;
+    private makeLink;
     private parseMath;
     private parseSuperscript;
     private parseSubscript;
@@ -62,7 +64,7 @@ export declare class Parser {
     private takeOperandPrefix;
     private parseCode;
     private parseCodeBlock;
-    private consumeTableLine;
+    private consumeLine;
     private tableRow;
     private parseTable;
     parse(): DocumentNode;
