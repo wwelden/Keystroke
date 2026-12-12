@@ -168,7 +168,14 @@ export declare class FootnoteNode extends MarkdownNode {
     references: number;
     constructor(label: string, number: number);
 }
+export interface FrontMatter {
+    /** Original content between delimiter lines, including its final line ending. */
+    raw: string;
+    /** Entire block including delimiters and the closing line ending, if present. */
+    range: SourceRange;
+}
 export declare class DocumentNode extends MarkdownNode {
+    frontMatter?: FrontMatter;
     footnotes: FootnoteNode[];
     children: MarkdownNode[];
     constructor(children?: MarkdownNode[]);

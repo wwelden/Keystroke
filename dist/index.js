@@ -12,30 +12,23 @@ export { Parser } from './Parser.js';
 export { Renderer } from './Renderer.js';
 export { Token, TokenType } from './Token.js';
 export * from './Ast.js';
-/** Parse once and report recoverable Markdown warnings alongside the AST. */
-export function analyze(markdown) {
-    const parser = new Parser(new Lexer(markdown));
+export function analyze(markdown, options) {
+    const parser = new Parser(new Lexer(markdown, undefined, options));
     const ast = parser.parse();
     return { ast, diagnostics: parser.getDiagnostics() };
 }
-/** Parses Markdown into an AST whose root is a `DocumentNode`. */
-export function parse(markdown) {
-    return new Parser(new Lexer(markdown)).parse();
+export function parse(markdown, options) {
+    return new Parser(new Lexer(markdown, undefined, options)).parse();
 }
 /** Renders a Markdown AST (or any node within one) to an HTML string. */
 export function render(ast) {
     return new Renderer().render(ast);
 }
-/** Compiles Markdown to HTML. Equivalent to `render(parse(markdown))`. */
-export function compile(markdown) {
-    return render(parse(markdown));
+export function compile(markdown, options) {
+    return render(parse(markdown, options));
 }
-/**
- * Returns the full token stream for `markdown`, ending with a single EOF token.
- * Useful for debugging and syntax highlighting.
- */
-export function tokenize(markdown) {
-    const lexer = new Lexer(markdown);
+export function tokenize(markdown, options) {
+    const lexer = new Lexer(markdown, undefined, options);
     const tokens = [];
     let token;
     do {

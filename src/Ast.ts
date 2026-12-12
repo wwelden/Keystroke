@@ -290,7 +290,15 @@ export class FootnoteNode extends MarkdownNode {
 	}
 }
 
+export interface FrontMatter {
+	/** Original content between delimiter lines, including its final line ending. */
+	raw: string;
+	/** Entire block including delimiters and the closing line ending, if present. */
+	range: SourceRange;
+}
+
 export class DocumentNode extends MarkdownNode {
+	frontMatter?: FrontMatter;
 	footnotes: FootnoteNode[] = [];
 	children: MarkdownNode[];
 

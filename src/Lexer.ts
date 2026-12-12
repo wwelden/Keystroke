@@ -7,7 +7,13 @@ const ORDERED_MARKER = /\d{1,9}\.(?=[ \t\r\n]|$)/y;
 // underscore run between them intraword.
 const WORD_CHAR = /^[\p{L}\p{N}]/u;
 
+export interface ParseOptions {
+    /** Recognize a leading pair of standalone --- lines as a metadata block. */
+    frontMatter?: boolean;
+}
+
 export class Lexer {
+    private metadata?: { raw: string; resume: number };
     private input: string;
     private position: number;      // current position in input (points to current char)
     private readPosition: number;  // current reading position in input (after current char)
@@ -19,7 +25,7 @@ export class Lexer {
     private readonly lines = [{ normalized: 0, original: 0 }];
     private lineIndex = 0;
 
-    constructor(input: string, private readonly origin: SourcePosition = { offset: 0, line: 1, column: 1 }) {
+    constructor(input: string, private readonly origin: SourcePosition = { offset: 0, line: 1, column: 1 }, options?: ParseOptions) {
         // Keep both coordinates so a CRLF still occupies two source units.
         let removed = 0;
         const breaks = /\r\n?|\n/g;
@@ -27,6 +33,18 @@ export class Lexer {
         while ((match = breaks.exec(input))) {
             removed += match[0].length - 1;
             this.lines.push({ normalized: breaks.lastIndex - removed, original: breaks.lastIndex });
+        }
+        if (options?.frontMatter && /^---(?:\r\n?|\n)/.test(input)) {
+            // Locate the closing line before normalization to retain the original metadata.
+            for (let i = 1; i < this.lines.length; i++) {
+                const offset = this.lines[i].original;
+                if (!input.startsWith('---', offset) || !['\n', '\r', undefined].includes(input[offset + 3])) continue;
+                this.metadata = {
+                    raw: input.slice(this.lines[1].original, offset),
+                    resume: this.lines[i + 1]?.normalized ?? this.lines[i].normalized + 3,
+                };
+                break;
+            }
         }
         // '\0' marks end of input below, so a NUL in the source would end
         // the scan early. CommonMark replaces U+0000 with U+FFFD anyway.
@@ -45,7 +63,7 @@ export class Lexer {
     // so examples inside code cannot supply destinations for surrounding prose.
     public *definitionCandidates(): Generator<{ line: number; text: string }> {
         if (!this.input.includes(']:')) return;
-        const scan = new Lexer(this.input, this.origin);
+        const scan = new Lexer(this.input, this.origin, { frontMatter: !!this.metadata });
         let previous = -1;
         for (let token = scan.nextToken(); token.type !== TokenType.EOF; token = scan.nextToken()) {
             const line = token.range!.start.line;
@@ -168,7 +186,7 @@ export class Lexer {
         token.range = { start, end: this.sourcePosition() };
         // A code block consumes its closing fence's newline, so the next
         // token starts a line too.
-        if (token.type === TokenType.NEWLINE || token.type === TokenType.CODE_BLOCK) {
+        if (token.type === TokenType.NEWLINE || token.type === TokenType.CODE_BLOCK || token.type === TokenType.FRONT_MATTER) {
             this.atLineStart = true;
         } else if (token.type !== TokenType.SPACE && token.type !== TokenType.TAB) {
             this.atLineStart = false;
@@ -270,6 +288,11 @@ export class Lexer {
     }
 
     private readToken(): Token {
+        if (this.position === 0 && this.metadata) {
+            this.readPosition = this.metadata.resume;
+            this.readChar();
+            return new Token(TokenType.FRONT_MATTER, this.metadata.raw);
+        }
         const ch = this.ch;
         let token: Token | undefined;
 

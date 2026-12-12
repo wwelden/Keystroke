@@ -127,6 +127,29 @@ const html = render(ast);
 > Only render Markdown you trust, or sanitize the HTML (for example with
 > DOMPurify) before inserting it into a page.
 
+### Optional front matter
+
+Pass `{ frontMatter: true }` to `parse`, `analyze`, `compile` or `tokenize`.
+The first line must be exactly `---`. The next identical line closes the
+block. Missing closers, later rules and documents parsed with the default
+options keep their ordinary Markdown behavior.
+
+```ts
+import { parse, render } from 'keystroke';
+
+const source = '---\n{"title":"Field notes"}\n---\n# Day one';
+const ast = parse(source, { frontMatter: true });
+const metadata = ast.frontMatter && JSON.parse(ast.frontMatter.raw);
+const html = render(ast); // Only the heading
+```
+
+`ast.frontMatter.raw` preserves the original text between the delimiters,
+including its line endings. Choose a decoder that matches your format, such
+as `JSON.parse` for the example or your own YAML parser. Keystroke does no
+decoding. The `range` covers the entire block, including delimiter lines.
+Tokenization emits one `FRONT_MATTER` token. Body ranges and diagnostics
+still refer to the original document.
+
 ### Source ranges
 
 Markdown tokens and AST nodes from `tokenize` and `parse` carry a `range`.

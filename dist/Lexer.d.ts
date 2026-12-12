@@ -1,6 +1,11 @@
 import { SourcePosition, Token } from "./Token.js";
+export interface ParseOptions {
+    /** Recognize a leading pair of standalone --- lines as a metadata block. */
+    frontMatter?: boolean;
+}
 export declare class Lexer {
     private readonly origin;
+    private metadata?;
     private input;
     private position;
     private readPosition;
@@ -8,7 +13,7 @@ export declare class Lexer {
     private atLineStart;
     private readonly lines;
     private lineIndex;
-    constructor(input: string, origin?: SourcePosition);
+    constructor(input: string, origin?: SourcePosition, options?: ParseOptions);
     definitionCandidates(): Generator<{
         line: number;
         text: string;
