@@ -33,6 +33,7 @@ export enum TokenType {
     // HIGHLIGHT = 'HIGHLIGHT',
     // COLOR = 'COLOR',
     MATH = 'MATH',
+    DISPLAY_MATH = 'DISPLAY_MATH',
 
     // Code
     INLINE_CODE = 'INLINE_CODE',

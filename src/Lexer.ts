@@ -186,7 +186,8 @@ export class Lexer {
         token.range = { start, end: this.sourcePosition() };
         // A code block consumes its closing fence's newline, so the next
         // token starts a line too.
-        if (token.type === TokenType.NEWLINE || token.type === TokenType.CODE_BLOCK || token.type === TokenType.FRONT_MATTER) {
+        if (token.type === TokenType.NEWLINE || token.type === TokenType.CODE_BLOCK ||
+            token.type === TokenType.DISPLAY_MATH || token.type === TokenType.FRONT_MATTER) {
             this.atLineStart = true;
         } else if (token.type !== TokenType.SPACE && token.type !== TokenType.TAB) {
             this.atLineStart = false;
@@ -285,6 +286,27 @@ export class Lexer {
         this.readChar();
         const language = info.split(/\s+/)[0] || undefined;
         return new Token(TokenType.CODE_BLOCK, content, language);
+    }
+
+    // Only standalone delimiter lines form display math. Look ahead without
+    // moving the cursor until we know the opening pair has a matching close.
+    private readDisplayMath(): Token | undefined {
+        const delimiter = /^ {0,3}\$\$[ \t]*$/;
+        const first = this.lineIndex;
+        if (!delimiter.test(this.lineText(this.origin.line + first))) return;
+        for (let i = first + 1; i < this.lines.length; i++) {
+            const line = this.lineText(this.origin.line + i);
+            if (/^ {0,3}`{3,}[^`]*$/.test(line)) break;
+            if (!delimiter.test(line)) continue;
+            const body = this.input.slice(this.lines[first + 1].normalized, this.lines[i].normalized);
+            this.readPosition = this.lines[i + 1]?.normalized ?? this.input.length;
+            this.readChar();
+            return new Token(TokenType.DISPLAY_MATH, body);
+        }
+        // An unmatched standalone pair is literal, not empty inline math.
+        this.readChar();
+        this.readChar();
+        return new Token(TokenType.TEXT, '$$');
     }
 
     private readToken(): Token {
@@ -433,6 +455,10 @@ export class Lexer {
                 token = new Token(TokenType.BLOCKQUOTE, this.ch);
                 break;
             case '$':
+                if (this.atLineStart && this.peekChar() === '$') {
+                    const display = this.readDisplayMath();
+                    if (display) return display;
+                }
                 token = new Token(TokenType.MATH, this.ch);
                 break;
             case '^':

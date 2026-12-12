@@ -38,5 +38,6 @@ export declare class Lexer {
     private readIntrawordUnderscores;
     private isMarkerAsText;
     private readFencedCode;
+    private readDisplayMath;
     private readToken;
 }

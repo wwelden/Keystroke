@@ -90,6 +90,9 @@ export declare class LinkNode extends MarkdownNode {
     title?: string | undefined;
     constructor(token: Token, text: string, url: string, title?: string | undefined);
 }
+export declare class DisplayMathNode extends MarkdownNode {
+    constructor(token: Token);
+}
 export declare class MathNode extends MarkdownNode {
     text: string;
     constructor(token: Token, text: string);

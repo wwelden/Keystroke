@@ -136,6 +136,11 @@ export class LinkNode extends MarkdownNode {
         this.title = title;
     }
 }
+export class DisplayMathNode extends MarkdownNode {
+    constructor(token) {
+        super(TokenType.DISPLAY_MATH, token.literal);
+    }
+}
 export class MathNode extends MarkdownNode {
     constructor(token, text) {
         super(TokenType.MATH, token.literal);

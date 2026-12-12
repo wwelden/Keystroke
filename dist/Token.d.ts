@@ -23,6 +23,7 @@ export declare enum TokenType {
     SUPERSCRIPT = "SUPERSCRIPT",
     SUBSCRIPT = "SUBSCRIPT",
     MATH = "MATH",
+    DISPLAY_MATH = "DISPLAY_MATH",
     INLINE_CODE = "INLINE_CODE",
     CODE_BLOCK = "CODE_BLOCK",
     IMAGE = "IMAGE",
