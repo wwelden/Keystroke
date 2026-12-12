@@ -72,9 +72,15 @@ export class Renderer {
                 const attr = title === undefined ? '' : ` title="${escapeHtml(title)}"`;
                 return `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}"${attr}>`;
             }
-            case TokenType.LINK:
-                const linkNode = node as LinkNode;
-                return `<a href="${linkNode.url}">${node.children.length ? this.renderChildren(node) : linkNode.text}</a>`;
+            case TokenType.LINK: {
+                const link = node as LinkNode;
+                const label = node.children.length
+                    ? node.children.map(child => child.type === TokenType.TEXT ? escapeHtml(child.value) : this.render(child)).join('')
+                    : escapeHtml(link.text);
+                const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(link.url.replace(/[\x00-\x20]/g, ''));
+                if (scheme && !/^(https?|mailto)$/i.test(scheme[1])) return label;
+                return `<a href="${escapeHtml(link.url)}">${label}</a>`;
+            }
             case TokenType.LEFT_BRACKET:
                 return `<span>[</span>`;
             case TokenType.LEFT_PARENTHESIS:

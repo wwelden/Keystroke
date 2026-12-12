@@ -25,7 +25,8 @@ A markdown parser and compiler written in TypeScript
 - **Blockquotes**: `> quoted text`
 - **Escapes**: Backslash before ASCII punctuation, e.g. `\*literal\*`. Code and math preserve backslashes.
 - **Images**: `![alt](photo.png "Optional title")` or `![](photo.png)` for decorative images. Relative and HTTP(S) sources are supported. Other schemes render the alt text.
-- **Links**: `[text](url)`
+- **Links**: `[text](url)` supports relative destinations, HTTP(S) and mailto. Other schemes render the label alone.
+- **Automatic links**: `<https://example.org>`, `<name@example.org>` and bare HTTP(S) URLs with ASCII hostnames. Bare URLs can start a line, follow whitespace or appear inside parentheses or emphasis. Balanced parentheses stay in the URL. Trailing sentence punctuation stays outside. Bare email addresses and `www.example.org` remain text.
 - **Code**: `` `inline code` ``, and fenced code blocks between lines of three or more backticks, with an optional language (`` ```ts ``)
 - **Math**: `$x^2 + y~1$` with superscript and subscript
 - **Horizontal Rules**: `---`
@@ -89,8 +90,8 @@ const html = render(ast);
 | `DocumentNode`, `Header1Node`, `BoldNode`, `LinkNode`, ... | AST node classes (all of `src/Ast.ts`), for `instanceof` checks. |
 | `compileMarkdown` | Deprecated alias of `compile`. |
 
-> **Security:** the renderer does not sanitize its input yet. Raw HTML in the
-> text, `javascript:` URLs and quotes in link targets pass through to the output.
+> **Security:** the renderer does not sanitize its input yet. Raw HTML in prose
+> and math can still pass through to the output.
 > Only render Markdown you trust, or sanitize the HTML (for example with
 > DOMPurify) before inserting it into a page.
 
@@ -222,7 +223,8 @@ The report separates exact matches from single-paragraph formatting variants
 `strong`/`em`). The exact percentage excludes variants. CI checks example IDs,
 so a new pass cannot hide a regression elsewhere. After reviewing changes, run
 `bun run commonmark --update` and commit the [baseline](tests/commonmark/baseline.json)
-to protect new passes. Math and checklists have separate Jest tests.
+to protect new passes. Bare HTTP(S) autolinks intentionally differ from CommonMark example 611.
+Math and checklists have separate Jest tests.
 
 The [property tests](tests/properties.test.ts) run 150 generated inputs per
 pipeline, with a 500 ms watchdog per case. On failure fast-check prints the

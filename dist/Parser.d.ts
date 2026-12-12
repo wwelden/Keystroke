@@ -29,6 +29,7 @@ export declare class Parser {
     private parseLineInline;
     private prose;
     private parseText;
+    private parseAutolink;
     private parseInlineNode;
     /**
      * True when the $ at currentToken has a closing $ before the container's
