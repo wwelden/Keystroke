@@ -1,3 +1,4 @@
+/** @module keystroke/html */
 import { Lexer } from "./Lexer.js";
 import { Parser } from "./Parser.js";
 import { Renderer, RenderOptions } from "./Renderer.js";

@@ -4,3 +4,4 @@ output/
 .DS_Store
 *.tsbuildinfo
 coverage/
+public/api/

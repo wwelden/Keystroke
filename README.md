@@ -5,6 +5,11 @@ A markdown parser and compiler written in TypeScript
 
 **Live demo:** https://keystroke-xi.vercel.app — type Markdown and watch the rendered output, generated HTML, token stream, and AST update as you go.
 
+**[API reference](https://keystroke-xi.vercel.app/api/)** covers the types,
+options and examples for `keystroke`, `keystroke/html` and `keystroke/latex`.
+Run `bun run build:docs` to generate `public/api/index.html` locally. CI runs
+the same build and fails on unresolved TypeDoc references.
+
 The playground underlines unmatched delimiters and lists warnings above the
 editor while continuing to render the preview. Select a warning to jump to
 its source. From the editor, Shift+Tab reaches the last warning and Enter

@@ -1,3 +1,4 @@
+/** @module keystroke */
 // Public library entry point: Markdown -> HTML.
 //
 // This module (and everything it imports) must stay free of Node built-ins

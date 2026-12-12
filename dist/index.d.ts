@@ -1,3 +1,4 @@
+/** @module keystroke */
 import { type ParseOptions } from './Lexer.js';
 import { type Diagnostic } from './Parser.js';
 import { type RenderOptions } from './Renderer.js';
