@@ -4,7 +4,12 @@ import { TokenType as T } from '../html/Token.js';
 import { compact, document, text, type Document, type Part } from './model.js';
 
 export function fromHtml(root: H.DocumentNode): Document {
-    return document(root.children.map(adapt));
+    return document(flow(root.children));
+}
+
+function flow(nodes: H.Node[]): Part[] {
+    return nodes.flatMap(node => node instanceof H.HTMLNode && node.type === T.DIV
+        ? document(flow(node.children)).children : [adapt(node)]);
 }
 
 function literal(node: H.Node): string {
@@ -26,6 +31,7 @@ function adapt(node: H.Node): Part {
     if (node instanceof H.PreNode) return { kind: 'codeBlock', value: literal(node), language: node.language || undefined };
     if (node instanceof H.TableCellNode) return { kind: 'cell', header: node.isHeader, children: children() };
     switch (node.type) {
+        case T.IMG: return { kind: 'image', url: node.attributes.src ?? '', alt: node.attributes.alt ?? '', title: node.attributes.title };
         case T.TEXT: return text(node.content);
         case T.P: return { kind: 'paragraph', children: children() };
         case T.B: case T.STRONG: return { kind: 'strong', children: children() };

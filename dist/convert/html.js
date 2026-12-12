@@ -3,7 +3,11 @@ import { parseInteger } from '../html/strings.js';
 import { TokenType as T } from '../html/Token.js';
 import { compact, document, text } from './model.js';
 export function fromHtml(root) {
-    return document(root.children.map(adapt));
+    return document(flow(root.children));
+}
+function flow(nodes) {
+    return nodes.flatMap(node => node instanceof H.HTMLNode && node.type === T.DIV
+        ? document(flow(node.children)).children : [adapt(node)]);
 }
 function literal(node) {
     if (node instanceof H.BreakNode)
@@ -30,6 +34,7 @@ function adapt(node) {
     if (node instanceof H.TableCellNode)
         return { kind: 'cell', header: node.isHeader, children: children() };
     switch (node.type) {
+        case T.IMG: return { kind: 'image', url: node.attributes.src ?? '', alt: node.attributes.alt ?? '', title: node.attributes.title };
         case T.TEXT: return text(node.content);
         case T.P: return { kind: 'paragraph', children: children() };
         case T.B:

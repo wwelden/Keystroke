@@ -1,13 +1,16 @@
 import { decodeHTMLEntities } from "./Lexer.js";
 import { TokenType, newToken } from "./Token.js";
-import { DocumentNode, HeaderNode, ParagraphNode, FormattingNode, ListNode, ListItemNode, LinkNode, CodeNode, PreNode, BlockquoteNode, TableNode, TableRowNode, TableCellNode, BreakNode, HorizontalRuleNode, TextNode, } from "./Ast.js";
+import { HTMLNode, DocumentNode, HeaderNode, ParagraphNode, FormattingNode, ListNode, ListItemNode, LinkNode, CodeNode, PreNode, BlockquoteNode, TableNode, TableRowNode, TableCellNode, BreakNode, HorizontalRuleNode, TextNode, } from "./Ast.js";
 // HTML collapses runs of these into one space (U+00A0 &nbsp; is not one of them)
 const HTML_WHITESPACE = /[ \t\n\r\f]+/g;
 function isWhitespaceTextNode(node) {
     return node instanceof TextNode && node.text.replace(HTML_WHITESPACE, "") === "";
 }
 export class Parser {
-    constructor(lexer) {
+    // Markdown import also needs images, block containers and spaces between
+    // loose inline elements. Keep the original LaTeX parser defaults.
+    constructor(lexer, target = 'latex') {
+        this.target = target;
         this.preDepth = 0; // > 0 while inside <pre>, where whitespace is kept
         this.openElements = []; // types of the elements being parsed, outermost first
         this.lexer = lexer;
@@ -36,7 +39,7 @@ export class Parser {
         const children = [];
         while (!this.curTokenIs(TokenType.EOF)) {
             // Stray closing tags, transparent tags and inter-block whitespace carry no content
-            if (this.isClosingTag() || this.isTransparentTag() || this.isWhitespaceText()) {
+            if (this.isClosingTag() || this.isTransparentTag() || (this.target === "latex" && this.isWhitespaceText())) {
                 this.nextToken();
                 continue;
             }
@@ -56,6 +59,13 @@ export class Parser {
             case TokenType.H5:
             case TokenType.H6:
                 return this.parseHeader();
+            case TokenType.IMG: {
+                const attributes = this.extractAttributes("src", "alt", "title");
+                this.nextToken();
+                return new HTMLNode({ type: TokenType.IMG, tagName: "img", attributes });
+            }
+            case TokenType.DIV:
+                return new HTMLNode({ type: TokenType.DIV, tagName: "div", children: this.parseEnclosedContent() });
             case TokenType.P:
                 return this.parseParagraph();
             case TokenType.B:
@@ -157,7 +167,7 @@ export class Parser {
     }
     parseLink() {
         const href = this.extractAttribute("href");
-        const link = new LinkNode(href, "", {});
+        const link = new LinkNode(href, "", this.target === "markdown" ? this.extractAttributes("title") : {});
         link.children = this.parseEnclosedContent();
         return link;
     }
@@ -259,7 +269,8 @@ export class Parser {
         if (tok.type !== TokenType.TEXT) {
             return null;
         }
-        const text = this.preDepth > 0 ? tok.literal : tok.literal.replace(HTML_WHITESPACE, " ");
+        const verbatim = this.preDepth > 0 || (this.target === "markdown" && this.openElements.includes(TokenType.CODE));
+        const text = verbatim ? tok.literal : tok.literal.replace(HTML_WHITESPACE, " ");
         return text === "" ? null : new TextNode(text);
     }
     parseContent() {
@@ -455,8 +466,9 @@ export class Parser {
     isTransparentTag() {
         switch (this.curToken.type) {
             case TokenType.DIV:
-            case TokenType.SPAN:
             case TokenType.IMG:
+                return this.target === "latex";
+            case TokenType.SPAN:
             case TokenType.THEAD:
             case TokenType.TBODY:
             case TokenType.TAG_OPEN:

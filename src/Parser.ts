@@ -636,13 +636,18 @@ export class Parser {
         // Consume the opening `
         this.nextToken();
 
-        while (!this.currentTokenIs(TokenType.INLINE_CODE) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
+        // A shorter run belongs to the code, as in a double-tick span containing one tick.
+        while (this.currentToken.literal !== opener.literal && !this.currentTokenIs(TokenType.EOF) &&
+            !this.currentTokenIs(TokenType.NEWLINE)) {
             // In a code span a backslash is literal and cannot escape the closing tick.
-            if (this.currentToken.literal === '\\`') {
+            if (this.currentToken.literal === '\\`' &&
+                (opener.literal.length === 1 || (this.peekToken.type === TokenType.INLINE_CODE &&
+                    this.peekToken.literal.length + 1 === opener.literal.length))) {
                 const slash = new TextNode(this.currentToken, '\\');
                 const start = this.currentToken.range?.start;
                 code.children.push(located(slash, this.currentToken, start && advance(start, 1)));
                 this.nextToken();
+                if (opener.literal.length > 1) this.nextToken();
                 return code;
             }
             code.children.push(located(new TextNode(this.currentToken, this.currentToken.literal), this.currentToken));
@@ -650,6 +655,13 @@ export class Parser {
         }
 
         if (this.currentTokenIs(TokenType.INLINE_CODE)) {
+            // Spaces separate a literal leading or trailing tick from the delimiter.
+            const nodes = code.children;
+            if (opener.literal.length > 1 && nodes[0]?.value === ' ' && nodes[nodes.length - 1]?.value === ' ' &&
+                (nodes[1]?.value.startsWith('`') || nodes[nodes.length - 2]?.value.endsWith('`'))) {
+                nodes.shift();
+                nodes.pop();
+            }
             this.nextToken(); // Consume the closing backtick
         } else {
             // Leave a NEWLINE/EOF in place so containers stop at the end of the line

@@ -379,6 +379,7 @@ convert('# Hello', { from: 'markdown', to: 'html', options: { headingIds: true }
 | --- | --- | --- |
 | Markdown → HTML | HTML fragment | `compile` options. Omit `bodyOnly` or set it to true. |
 | Markdown → LaTeX | Standalone article | Set `bodyOnly: true` for a fragment or `options: { frontMatter: true }` to skip leading metadata. |
+| HTML → Markdown | Editable Markdown | No options. |
 | HTML → LaTeX | Full document | `htmlToLatex` options. For `bodyOnly: true`, omit preamble options. |
 | LaTeX → HTML | Full document | `latexToHtml` options. For `bodyOnly: true`, only `mathDelimiters` applies. |
 
@@ -386,6 +387,30 @@ Set `bodyOnly` alongside `from` and `to`. Omit `options` to keep the direct
 converter’s default template. Passing even an empty options object invokes
 its custom rendering path. Unsupported pairs throw a `TypeError`. Use the
 direct imports below or the Markdown core to load only one pipeline.
+
+### HTML to Markdown
+
+```ts
+import { convert } from 'keystroke/convert';
+
+convert('<h2>Notes</h2><p>A <strong>bold</strong> claim.</p>', {
+  from: 'html', to: 'markdown',
+});
+// '## Notes\n\nA **bold** claim.'
+```
+
+Import preserves headings, paragraphs, emphasis, links, images, ordered and
+unordered lists, and code. It decodes HTML entities, escapes literal Markdown
+punctuation and turns `<br>` into a hard break. Ordinary HTML whitespace
+collapses. Code keeps repeated spaces and preformatted blocks keep line
+breaks. Code delimiters grow to accommodate embedded backticks.
+
+Links keep their visible label and embedded images. Other styling inside a
+link is flattened. Missing or unsupported destinations leave the label or
+alt text. List items with multiple paragraphs become one line. Reversed
+lists and per-item numbering are not preserved. Tables become text rows.
+Unknown tags and underline styling drop out while their text remains.
+Comments and the contents of scripts, styles and page titles are omitted.
 
 ### Markdown to LaTeX
 
