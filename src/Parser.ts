@@ -1,5 +1,5 @@
 import { Lexer } from "./Lexer.js";
-import { SourcePosition, Token, TokenType } from "./Token.js";
+import { SourcePosition, SourceRange, Token, TokenType } from "./Token.js";
 import {
     MarkdownNode,
     HeaderNode,
@@ -54,12 +54,19 @@ function advance(start: SourcePosition, length: number): SourcePosition {
 
 interface ListLevel { indent: number; list: ListNode }
 
+export interface Diagnostic {
+    severity: 'warning';
+    message: string;
+    range: SourceRange;
+}
+
 export class Parser {
     private lexer: Lexer;
     private currentToken: Token;
     private peekToken: Token;
     private peekNextToken: Token;
     private errors: string[];
+    private diagnostics: Diagnostic[] = [];
     // True once hasClosing has found no `)` on the rest of the current line,
     // so later script groups on the line don't scan it again.
     private noClosingParenthesis = false;
@@ -84,6 +91,11 @@ export class Parser {
         return this.errors;
     }
 
+    /** Warnings in source order. Manually supplied tokens without ranges are omitted. */
+    public getDiagnostics(): Diagnostic[] {
+        return this.diagnostics.slice().sort((a, b) => a.range.start.offset - b.range.start.offset);
+    }
+
     private nextToken(): void {
         if (this.currentToken.type === TokenType.NEWLINE) this.noClosingParenthesis = false;
         this.currentToken = this.peekToken;
@@ -99,8 +111,9 @@ export class Parser {
         return token.type === TokenType.SPACE || token.type === TokenType.TAB;
     }
 
-    private addError(msg: string): void {
-        this.errors.push(msg);
+    private addError(message: string, token: Token): void {
+        this.errors.push(message);
+        if (token.range) this.diagnostics.push({ severity: 'warning', message, range: token.range });
     }
 
     private parseHeader(): HeaderNode {
@@ -126,7 +139,7 @@ export class Parser {
                 header = new Header6Node(this.currentToken);
                 break;
             default:
-                this.addError(`expected header, got ${this.currentToken.type}`);
+                this.addError(`expected header, got ${this.currentToken.type}`, this.currentToken);
                 header = new Header1Node(this.currentToken);
                 break;
         }
@@ -212,7 +225,7 @@ export class Parser {
         const unmatched = (token: Token) => {
             const kind = token.type === TokenType.BOLD ? 'bold' :
                 token.type === TokenType.ITALIC ? 'italic' : 'strikethrough';
-            this.addError(`Unmatched ${token.literal} for ${kind} text`);
+            this.addError(`Unmatched ${token.literal} for ${kind} text`, token);
         };
         while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
             let token = this.currentToken;
@@ -438,7 +451,8 @@ export class Parser {
     }
 
     private parseMath(): MathNode {
-        const math = new MathNode(this.currentToken, '');
+        const opener = this.currentToken;
+        const math = new MathNode(opener, '');
         this.nextToken(); // Move past opening $
 
         while (!this.currentTokenIs(TokenType.MATH) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
@@ -465,7 +479,7 @@ export class Parser {
         if (this.currentTokenIs(TokenType.MATH)) {
             this.nextToken(); // Move past closing $
         } else {
-            this.addError("Unmatched $ for math expression");
+            this.addError("Unmatched $ for math expression", opener);
         }
 
         return math;
@@ -558,7 +572,8 @@ export class Parser {
     }
 
     private parseCode(): InlineCodeNode {
-        const code = new InlineCodeNode(this.currentToken, '');
+        const opener = this.currentToken;
+        const code = new InlineCodeNode(opener, '');
 
         // Consume the opening `
         this.nextToken();
@@ -580,7 +595,7 @@ export class Parser {
             this.nextToken(); // Consume the closing backtick
         } else {
             // Leave a NEWLINE/EOF in place so containers stop at the end of the line
-            this.addError("Unmatched ` for inline code");
+            this.addError("Unmatched ` for inline code", opener);
         }
 
         return code;

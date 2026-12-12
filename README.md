@@ -64,6 +64,7 @@ const html = render(ast);
 | Export | Description |
 | --- | --- |
 | `compile(markdown)` | Markdown to HTML. Same as `render(parse(markdown))`. |
+| `analyze(markdown)` | The AST and structured warnings from one parse. |
 | `parse(markdown)` | Markdown to an AST rooted at a `DocumentNode`. |
 | `render(node)` | Renders an AST node (usually the `DocumentNode`) to HTML. |
 | `tokenize(markdown)` | The lexer's token stream, ending with one `EOF` token. |
@@ -95,6 +96,25 @@ source.slice(range.start.offset, range.end.offset); // "**hello**"
 Ranges include delimiters. A list starts at its first marker and includes nested
 items. A fenced code block includes the closing line ending when present.
 The document spans the whole input and EOF is empty at its end.
+
+### Diagnostics
+
+`analyze` returns an `AnalysisResult` with the same AST as `parse` and a
+`Diagnostic[]` in source order. Each warning points to the opening delimiter.
+Unmatched emphasis stays literal. An unclosed inline code span stops at the
+line ending, so the following line still parses normally. Warnings do not
+prevent rendering. The low-level `Parser.getErrors()` still returns strings.
+
+```ts
+import { analyze, render } from 'keystroke';
+
+const { ast, diagnostics } = analyze('Title\n**unfinished');
+for (const { severity, message, range } of diagnostics) {
+  const { line, column } = range.start;
+  console.warn(`${line}:${column} ${severity} ${message}`);
+}
+const html = render(ast);
+```
 
 ### In a Next.js Client Component
 

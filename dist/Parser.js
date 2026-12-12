@@ -19,6 +19,7 @@ function advance(start, length) {
 }
 export class Parser {
     constructor(lexer, currentToken = NO_TOKEN, peekToken = NO_TOKEN, peekNextToken = NO_TOKEN) {
+        this.diagnostics = [];
         // True once hasClosing has found no `)` on the rest of the current line,
         // so later script groups on the line don't scan it again.
         this.noClosingParenthesis = false;
@@ -38,6 +39,10 @@ export class Parser {
     getErrors() {
         return this.errors;
     }
+    /** Warnings in source order. Manually supplied tokens without ranges are omitted. */
+    getDiagnostics() {
+        return this.diagnostics.slice().sort((a, b) => a.range.start.offset - b.range.start.offset);
+    }
     nextToken() {
         if (this.currentToken.type === TokenType.NEWLINE)
             this.noClosingParenthesis = false;
@@ -51,8 +56,10 @@ export class Parser {
     isSpaceOrTab(token) {
         return token.type === TokenType.SPACE || token.type === TokenType.TAB;
     }
-    addError(msg) {
-        this.errors.push(msg);
+    addError(message, token) {
+        this.errors.push(message);
+        if (token.range)
+            this.diagnostics.push({ severity: 'warning', message, range: token.range });
     }
     parseHeader() {
         let header;
@@ -76,7 +83,7 @@ export class Parser {
                 header = new Header6Node(this.currentToken);
                 break;
             default:
-                this.addError(`expected header, got ${this.currentToken.type}`);
+                this.addError(`expected header, got ${this.currentToken.type}`, this.currentToken);
                 header = new Header1Node(this.currentToken);
                 break;
         }
@@ -156,7 +163,7 @@ export class Parser {
         const unmatched = (token) => {
             const kind = token.type === TokenType.BOLD ? 'bold' :
                 token.type === TokenType.ITALIC ? 'italic' : 'strikethrough';
-            this.addError(`Unmatched ${token.literal} for ${kind} text`);
+            this.addError(`Unmatched ${token.literal} for ${kind} text`, token);
         };
         while (!this.currentTokenIs(TokenType.NEWLINE) && !this.currentTokenIs(TokenType.EOF)) {
             let token = this.currentToken;
@@ -383,7 +390,8 @@ export class Parser {
         return link;
     }
     parseMath() {
-        const math = new MathNode(this.currentToken, '');
+        const opener = this.currentToken;
+        const math = new MathNode(opener, '');
         this.nextToken(); // Move past opening $
         while (!this.currentTokenIs(TokenType.MATH) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
             const first = this.currentToken;
@@ -409,7 +417,7 @@ export class Parser {
             this.nextToken(); // Move past closing $
         }
         else {
-            this.addError("Unmatched $ for math expression");
+            this.addError("Unmatched $ for math expression", opener);
         }
         return math;
     }
@@ -499,7 +507,8 @@ export class Parser {
         return operand;
     }
     parseCode() {
-        const code = new InlineCodeNode(this.currentToken, '');
+        const opener = this.currentToken;
+        const code = new InlineCodeNode(opener, '');
         // Consume the opening `
         this.nextToken();
         while (!this.currentTokenIs(TokenType.INLINE_CODE) && !this.currentTokenIs(TokenType.EOF) && !this.currentTokenIs(TokenType.NEWLINE)) {
@@ -519,7 +528,7 @@ export class Parser {
         }
         else {
             // Leave a NEWLINE/EOF in place so containers stop at the end of the line
-            this.addError("Unmatched ` for inline code");
+            this.addError("Unmatched ` for inline code", opener);
         }
         return code;
     }
