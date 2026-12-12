@@ -65,6 +65,8 @@ export declare class Parser {
     private parseCode;
     private parseCodeBlock;
     private consumeLine;
+    private parseFragment;
+    private parseFootnotes;
     private tableRow;
     private parseTable;
     parse(): DocumentNode;

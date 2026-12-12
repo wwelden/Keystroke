@@ -277,7 +277,21 @@ export class EOFNode extends MarkdownNode {
 	}
 }
 
+export class FootnoteReferenceNode extends MarkdownNode {
+	constructor(label: string, public number: number, public occurrence: number) {
+		super(TokenType.FOOTNOTE_REFERENCE, label);
+	}
+}
+
+export class FootnoteNode extends MarkdownNode {
+	references = 0;
+	constructor(label: string, public number: number) {
+		super(TokenType.FOOTNOTE, label);
+	}
+}
+
 export class DocumentNode extends MarkdownNode {
+	footnotes: FootnoteNode[] = [];
 	children: MarkdownNode[];
 
 	constructor(children: MarkdownNode[] = []) {

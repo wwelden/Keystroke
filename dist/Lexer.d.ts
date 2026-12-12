@@ -13,6 +13,7 @@ export declare class Lexer {
         line: number;
         text: string;
     }>;
+    lineStart(line: number): SourcePosition;
     /** Read a normalized source line without advancing token lookahead. */
     lineText(line: number): string;
     /** Map original columns to indices in a possibly embedded line (e.g. a table cell). */

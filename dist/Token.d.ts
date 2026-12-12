@@ -5,6 +5,8 @@ export declare enum TokenType {
     HEADER4 = "HEADER4",
     HEADER5 = "HEADER5",
     HEADER6 = "HEADER6",
+    FOOTNOTE = "FOOTNOTE",
+    FOOTNOTE_REFERENCE = "FOOTNOTE_REFERENCE",
     TABLE = "TABLE",
     TABLE_ROW = "TABLE_ROW",
     TABLE_CELL = "TABLE_CELL",

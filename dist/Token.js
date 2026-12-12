@@ -8,6 +8,8 @@ export var TokenType;
     TokenType["HEADER4"] = "HEADER4";
     TokenType["HEADER5"] = "HEADER5";
     TokenType["HEADER6"] = "HEADER6";
+    TokenType["FOOTNOTE"] = "FOOTNOTE";
+    TokenType["FOOTNOTE_REFERENCE"] = "FOOTNOTE_REFERENCE";
     TokenType["TABLE"] = "TABLE";
     TokenType["TABLE_ROW"] = "TABLE_ROW";
     TokenType["TABLE_CELL"] = "TABLE_CELL";
