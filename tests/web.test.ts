@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import * as Keystroke from '../src/web';
 import { compile, parse, render, tokenize } from '../src/web';
 import { loadPlayground } from './playground';
@@ -473,4 +476,12 @@ describe('playground syntax tree (#138)', () => {
         expect(page.ast.textContent).toBe('DOCUMENT document\n  TEXT plain\n');
         expect(page.el('ast-count').textContent).toBe('2');
     });
+});
+
+it('loads the committed browser bundle and compiles Markdown without a module loader', () => {
+    const window = {} as { Keystroke: typeof Keystroke };
+    const bundle = readFileSync(join(__dirname, '../public/js/keystroke.js'), 'utf8');
+    runInNewContext(bundle, { window });
+    const markdown = '# Hello\n***world*** and ![photo](a.png)';
+    expect(window.Keystroke.compile(markdown)).toBe(compile(markdown));
 });
