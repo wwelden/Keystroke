@@ -87,7 +87,8 @@ export declare class ImageNode extends MarkdownNode {
 export declare class LinkNode extends MarkdownNode {
     text: string;
     url: string;
-    constructor(token: Token, text: string, url: string);
+    title?: string | undefined;
+    constructor(token: Token, text: string, url: string, title?: string | undefined);
 }
 export declare class MathNode extends MarkdownNode {
     text: string;

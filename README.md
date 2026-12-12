@@ -31,6 +31,22 @@ A markdown parser and compiler written in TypeScript
 - **Math**: `$x^2 + y~1$` with superscript and subscript
 - **Horizontal Rules**: `---`
 
+### Reference links and images
+
+```md
+Read [the guide][docs], [docs][] or [docs]. See ![diagram][fig].
+
+[docs]: /guide "Getting started"
+[fig]: <diagram.png> 'Overview'
+```
+
+Single-line definitions can appear before or after use. Labels ignore case,
+leading and trailing whitespace, and repeated whitespace. The first definition
+wins. Definitions outside fenced code are omitted from the output. Unresolved
+references remain literal. Inline destinations take priority. Both inline and
+reference destinations support optional double-quoted, single-quoted or
+parenthesized titles and use the same link and image URL rules.
+
 ### Pipe tables
 
 ```md

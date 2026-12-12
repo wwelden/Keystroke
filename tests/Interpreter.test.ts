@@ -12,6 +12,15 @@ describe('Markdown Interpreter', () => {
     }
 
     it.each([
+        ['[a](b "title")', '<a href="b" title="title">a</a>'],
+        ["[a](b 'title')", '<a href="b" title="title">a</a>'],
+        ['[a](b "use ) & more")', '<a href="b" title="use ) &amp; more">a</a>'],
+        ['[a](b)', '<a href="b">a</a>'],
+    ])('separates the optional link title in %j', (input, expected) => {
+        expect(processMarkdown(input)).toBe(expected);
+    });
+
+    it.each([
         ['  - one\n  - two', '<ul><li>one</li>\n<li>two</li>\n</ul>\n'],
         ['- a\n  - nested\n- b', '<ul><li>a<ul><li>nested</li>\n</ul>\n</li>\n<li>b</li>\n</ul>\n'],
         ['- [ ] task\n  - sub', '<ul><li><label><input type="checkbox"> task</label><ul><li>sub</li>\n</ul>\n</li>\n</ul>\n'],

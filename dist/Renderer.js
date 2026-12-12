@@ -81,7 +81,8 @@ export class Renderer {
                 const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(link.url.replace(/[\x00-\x20]/g, ''));
                 if (scheme && !/^(https?|mailto)$/i.test(scheme[1]))
                     return label;
-                return `<a href="${escapeHtml(link.url)}">${label}</a>`;
+                const title = link.title === undefined ? '' : ` title="${escapeHtml(link.title)}"`;
+                return `<a href="${escapeHtml(link.url)}"${title}>${label}</a>`;
             }
             case TokenType.LEFT_BRACKET:
                 return `<span>[</span>`;

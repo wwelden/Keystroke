@@ -149,7 +149,8 @@ export class LinkNode extends MarkdownNode {
 	constructor(
 		token: Token,
 		public text: string,
-		public url: string
+		public url: string,
+		public title?: string
 	) {
 		super(TokenType.LINK, token.literal);
 	}
