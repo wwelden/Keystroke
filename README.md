@@ -19,6 +19,16 @@ options and examples for `keystroke`, `keystroke/html`, `keystroke/latex` and
 Run `bun run build:docs` to generate `public/api/index.html` locally. CI runs
 the same build and fails on unresolved TypeDoc references.
 
+Select **Share** to generate a link, then **Copy link**. Anyone with the
+link can read the source and both formats. Keep private information out of
+examples. The browser encodes the example in a versioned URL fragment
+(`#ks=1:input:output:source`, up to 16,384 encoded characters). The fragment
+stays out of the HTTP request, but can appear in browser history.
+
+Shared examples open with remote images blocked. Edits to them are temporary.
+Choose **Return to draft** or **Back to playground** to leave the example.
+Malformed, oversized and unsupported links leave the current text intact.
+
 Choose **Download HTML**, **Download LaTeX** or **Download Markdown** in
 the proof to save the current output locally as UTF-8. HTML files contain
 the compiled fragment with a UTF-8 byte order mark for local viewing.

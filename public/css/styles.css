@@ -185,6 +185,23 @@ select.link option { background: var(--sheet); color: var(--ink); }
 :root[data-resolved="dark"] .theme .sun { display: none; }
 :root[data-resolved="dark"] .theme .moon { display: block; }
 
+#share-dialog {
+    width: min(420px, 92vw);
+    padding: 24px;
+    background: var(--sheet);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+#share-dialog::backdrop { background: #10121866; }
+#share-dialog h2 { font: 500 24px var(--serif); margin: 0; }
+#share-link { width: 100%; padding: 10px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); }
+#copy-link { background: var(--on); color: var(--on-fg); }
+#share-notice { margin: 8px 18px; font-size: 13px; color: var(--ink-2); }
+#leave-example { margin: 4px; }
+
 /* ── Desk: manuscript + proof ─────────────────────────────── */
 
 .desk {
@@ -555,7 +572,7 @@ body.cheat-open .cheat { opacity: 1; transform: none; visibility: visible; trans
 
 /* ── Narrow screens: one sheet at a time ──────────────────── */
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
     .mast { flex-wrap: wrap; gap: 10px; }
 }
 

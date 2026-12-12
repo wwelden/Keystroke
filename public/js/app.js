@@ -219,7 +219,19 @@ $e^(i*pi) + 1 = 0$
     function writeProof() {
         const doc = proofDoc();
         if (!doc) return;
-        doc.body.innerHTML = proofHtml;
+        if (sharedExample) {
+            // Template contents stay inert even while the iframe is navigating.
+            // Leave the compiled HTML unchanged for inspection and download.
+            const template = doc.createElement('template');
+            template.innerHTML = proofHtml;
+            for (const image of template.content.querySelectorAll('img')) {
+                image.removeAttribute('src');
+                image.removeAttribute('srcset');
+            }
+            doc.body.replaceChildren(template.content);
+        } else {
+            doc.body.innerHTML = proofHtml;
+        }
         updatePageCount();
     }
 
@@ -240,7 +252,11 @@ $e^(i*pi) + 1 = 0$
         writeProof();
     });
     new ResizeObserver(updatePageCount).observe(preview);
-    preview.srcdoc = `<!DOCTYPE html><html><head><style id="vars"></style><style>${PREVIEW_CSS}</style></head><body></body></html>`;
+    function initProof(shared) {
+        proofReady = false;
+        const policy = shared ? `<meta http-equiv="Content-Security-Policy" content="img-src 'none'">` : '';
+        preview.srcdoc = `<!DOCTYPE html><html><head>${policy}<style id="vars"></style><style>${PREVIEW_CSS}</style></head><body></body></html>`;
+    }
 
     // ── Under the hood ─────────────────────────────────────────────
     // Flat rows keep the DOM shallow even for deeply nested lists. The
@@ -678,7 +694,8 @@ $e^(i*pi) + 1 = 0$
         saveState.classList.toggle('saved', saved);
         saveState.classList.toggle('unsaved', !editingDraft);
         // Only touch the live region when the message changes, so it isn't re-announced per keystroke.
-        setText(saveState, !editingDraft ? 'Sample · edits aren’t saved'
+        setText(saveState, sharedExample ? 'Shared example · edits aren’t saved'
+            : !editingDraft ? 'Sample · edits aren’t saved'
             : saveFailed ? 'Couldn’t save draft'
             : saved ? 'Draft saved' : 'Edits save in this browser');
     }
@@ -711,6 +728,7 @@ $e^(i*pi) + 1 = 0$
     editor.addEventListener('blur', () => { tabReleased = false; });
 
     sample.addEventListener('change', () => {
+        if (sharedExample) return;
         if (unsavedEdit) { cancelAnimationFrame(pending); update(); }
         const isDraft = sample.value === 'draft';
         const text = isDraft ? loadDraft() : SAMPLES[sample.value];
@@ -856,7 +874,8 @@ $e^(i*pi) + 1 = 0$
         for (const option of outputFormat.options) option.disabled = option.value === from;
         editor.setAttribute('aria-label', formats[from] + ' input');
         editor.placeholder = from === 'markdown' ? markdownPlaceholder : 'Enter ' + formats[from];
-        sample.hidden = cheatToggle.hidden = from !== 'markdown';
+        sample.hidden = sharedExample || from !== 'markdown';
+        cheatToggle.hidden = from !== 'markdown';
         hoodToggle.hidden = !inspectingMarkdown();
         if (hoodToggle.hidden) {
             setOpen('hood', false);
@@ -882,12 +901,116 @@ $e^(i*pi) + 1 = 0$
     inputFormat.addEventListener('change', changeFormat);
     outputFormat.addEventListener('change', changeFormat);
 
+    // The entire example lives after #. Never change the author's address
+    // or write to the clipboard while they type.
+    const fragmentLimit = 16384;
+    const shareLink = $('share-link');
+    const shareStatus = $('share-status');
+    const copyLink = $('copy-link');
+    let sharedExample = false;
+    let previousDraft;
+
+    $('share').addEventListener('click', () => {
+        shareLink.value = '';
+        shareStatus.textContent = '';
+        try {
+            if (editor.value.length <= fragmentLimit) {
+                const fragment = '#ks=1:' + from + ':' + to + ':' + encodeURIComponent(editor.value);
+                if (fragment.length <= fragmentLimit) shareLink.value = location.origin + location.pathname + fragment;
+            }
+            if (!shareLink.value) shareStatus.textContent = 'Shorten the example to fit the 16,384-character encoded link limit.';
+        } catch {
+            shareStatus.textContent = 'This source contains invalid Unicode and cannot be shared.';
+        }
+        shareLink.hidden = copyLink.disabled = !shareLink.value;
+        $('share-dialog').showModal();
+        if (shareLink.value) shareLink.select();
+    });
+
+    copyLink.addEventListener('click', async () => {
+        shareLink.select();
+        try {
+            await navigator.clipboard.writeText(shareLink.value);
+            shareStatus.textContent = 'Link copied.';
+        } catch {
+            shareStatus.textContent = 'Copy the selected link manually.';
+        }
+    });
+
+    function readExample(hash) {
+        if (hash.length > fragmentLimit) return null;
+        const match = /^#ks=1:(markdown|html|latex):(markdown|html|latex):(.*)$/.exec(hash);
+        if (!match || match[1] === match[2]) return null;
+        try {
+            return { from: match[1], to: match[2], source: decodeURIComponent(match[3]) };
+        } catch {
+            return null;
+        }
+    }
+
+    function openExample(hash) {
+        const example = readExample(hash);
+        $('share-notice').hidden = false;
+        $('leave-example').hidden = !example && !sharedExample;
+        if (!example) {
+            setText($('share-message'), 'Cannot open this link. The example is invalid, too large or uses an unsupported version.');
+            return;
+        }
+        cancelAnimationFrame(pending);
+        if (!sharedExample) {
+            if (unsavedEdit) update();
+            previousDraft = { text: editor.value, from, to, editingDraft, sourceLabel, saveFailed };
+        }
+        unsavedEdit = saveFailed = false;
+        sharedExample = true;
+        editingDraft = false;
+        sourceLabel = 'shared example';
+        from = example.from;
+        to = example.to;
+        editor.value = example.source;
+        setText($('share-message'), 'Shared example. Remote images are blocked.');
+        setText($('leave-example'), draftSaved && previousDraft.editingDraft ? 'Return to draft' : 'Back to playground');
+    }
+
+    function restoreDraft() {
+        cancelAnimationFrame(pending);
+        sharedExample = false;
+        ({ from, to, editingDraft, sourceLabel, saveFailed } = previousDraft);
+        unsavedEdit = saveFailed;
+        editor.value = previousDraft.text;
+        previousDraft = null;
+        $('share-notice').hidden = true;
+    }
+
+    function loadFragment() {
+        if (location.hash.startsWith('#ks=')) openExample(location.hash);
+        else if (sharedExample) restoreDraft();
+        else {
+            $('share-notice').hidden = true;
+            return;
+        }
+        initProof(sharedExample);
+        syncFormats();
+        update();
+    }
+
+    window.addEventListener('hashchange', loadFragment);
+    $('leave-example').addEventListener('click', () => {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        loadFragment();
+        editor.focus();
+    });
+
     // ── Start ──────────────────────────────────────────────────────
     const saved = loadDraft();
     if (saved !== null) { showDraftOption(); draftSaved = true; }
     editor.value = saved ?? SAMPLES.tour;
-    syncFormats();
     applyTheme();
     applyMode();
-    update();
+    if (location.hash.startsWith('#ks=')) loadFragment();
+    else {
+        initProof(false);
+        syncFormats();
+        update();
+    }
 })();

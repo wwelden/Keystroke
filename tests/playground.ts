@@ -81,6 +81,8 @@ class FakeElement {
     setAttribute(name: string, value: string) { this.attributes.set(name, value); }
     removeAttribute(name: string) { this.attributes.delete(name); }
     focus() {}
+    showModal() {}
+    select() {}
     contains() { return false; }
     querySelector() { return null; }
     closest() { return null; }
@@ -104,6 +106,7 @@ class FakeStorage {
 
 export function loadPlayground(options: {
     draft?: string;
+    hash?: string;
     failWrites?: boolean;
     blocked?: boolean;
     /** Text the parser throws on, standing in for a compiler bug. */
@@ -148,7 +151,14 @@ export function loadPlayground(options: {
     byId('output-format').options = ['markdown', 'html', 'latex'].map(value => ({ value }));
     const downloads: { filename: string; blob: Blob }[] = [];
     const urls = new Map<string, Blob>();
+    const location = { origin: 'https://example.org', pathname: '/', search: '', hash: options.hash ?? '' };
+    let onHashChange = () => {};
     vm.runInNewContext(readFileSync(APP_JS, 'utf8'), {
+        location,
+        history: { replaceState() { location.hash = ''; } },
+        window: { addEventListener(name: string, callback: () => void) {
+            if (name === 'hashchange') onHashChange = callback;
+        } },
         Blob,
         URL: {
             createObjectURL(blob: Blob) {
@@ -195,6 +205,7 @@ export function loadPlayground(options: {
     return {
         editor,
         storage,
+        navigate(hash: string) { location.hash = hash; onHashChange(); },
         downloads,
         urls,
         changeFormat(side: 'input' | 'output', value: string) {
