@@ -381,12 +381,38 @@ convert('# Hello', { from: 'markdown', to: 'html', options: { headingIds: true }
 | Markdown → LaTeX | Standalone article | Set `bodyOnly: true` for a fragment or `options: { frontMatter: true }` to skip leading metadata. |
 | HTML → Markdown | Editable Markdown | No options. |
 | HTML → LaTeX | Full document | `htmlToLatex` options. For `bodyOnly: true`, omit preamble options. |
+| LaTeX → Markdown | Editable Markdown | No options. |
 | LaTeX → HTML | Full document | `latexToHtml` options. For `bodyOnly: true`, only `mathDelimiters` applies. |
 
 Set `bodyOnly` alongside `from` and `to`. Omit `options` to keep the direct
 converter’s default template. Passing even an empty options object invokes
 its custom rendering path. Unsupported pairs throw a `TypeError`. Use the
 direct imports below or the Markdown core to load only one pipeline.
+
+### LaTeX to Markdown
+
+```ts
+import { convert } from 'keystroke/convert';
+
+convert(String.raw`\section{Notes}A \textbf{bold} claim about \(x^2\).`, {
+  from: 'latex', to: 'markdown',
+});
+// '# Notes\n\nA **bold** claim about $x^2$.'
+```
+
+For a complete document, import uses the first `document` environment and
+discards the preamble and trailing material. Fragments work too. Section
+commands become headings, blank lines separate paragraphs, and nested
+emphasis, lists, `\href`, `\texttt`, `verbatim` and `lstlisting` become
+Markdown. Link labels lose styling. Task labels return as literal text
+and code fences omit language metadata.
+
+Inline and display math accept dollar delimiters, `\(...\)`, `\[...\]`,
+`equation` and `equation*`. Output uses dollars and omits equation numbering.
+Treat math as trusted TeX before compiling a subsequent LaTeX export.
+The parser does not expand macros. Unknown commands remain visible as
+escaped text. Unsupported environments lose their wrappers and retain
+readable contents. Comments outside code and math are discarded.
 
 ### HTML to Markdown
 

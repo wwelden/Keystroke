@@ -1,10 +1,11 @@
 import { Token } from './Token.js';
 export declare class Lexer {
+    readonly target: 'html' | 'markdown';
     private input;
     private position;
     private readPosition;
     private ch;
-    constructor(input: string);
+    constructor(input: string, target?: 'html' | 'markdown');
     /** Opaque read position, so a parser can look ahead and rewind with restoreState. */
     saveState(): [number, number, string];
     restoreState([position, readPosition, ch]: [number, number, string]): void;

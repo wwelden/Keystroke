@@ -1,17 +1,22 @@
 /** @module keystroke/convert */
+import { fromLatex } from './latex.js';
 import { fromHtml } from './html.js';
 import { toMarkdown } from './toMarkdown.js';
 import { fromMarkdown } from './markdown.js';
 import { toLatex } from './toLatex.js';
 import { compile, parse } from '../index.js';
 import { Lexer as HtmlLexer, Parser as HtmlParser, htmlToLatex, htmlToLatexBodyOnly } from '../html/index.js';
-import { latexToHtml } from '../latex/index.js';
+import { Lexer as LatexLexer, Parser as LatexParser, latexToHtml } from '../latex/index.js';
 /**
  * Convert between supported formats. Markdown to LaTeX preserves trusted TeX math.
  * @throws TypeError for unsupported pairs or incompatible output settings.
  */
 export function convert(input, route) {
     const { from, to, bodyOnly } = route;
+    if (route.from === 'latex' && route.to === 'markdown') {
+        const parser = new LatexParser(new LatexLexer(input, 'markdown'));
+        return toMarkdown(fromLatex(parser.parseDocument(), 'markdown'));
+    }
     if (route.from === 'html' && route.to === 'markdown') {
         const parser = new HtmlParser(new HtmlLexer(input), 'markdown');
         return toMarkdown(fromHtml(parser.parseDocument()));

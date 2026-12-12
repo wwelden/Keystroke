@@ -272,7 +272,7 @@ export class Parser {
         // A plain title is its display text and renders from `title`, as it
         // always has. Only a title with formatting commands gets children; its
         // `title` keeps the source text, as CommandNode.value does.
-        if (!children.some((child) => child instanceof CommandNode)) {
+        if (!children.some((child) => child instanceof CommandNode || child instanceof MathNode)) {
             return new SectionNode(level, children.join(''));
         }
         const section = new SectionNode(level, value);
@@ -317,6 +317,11 @@ export class Parser {
         const envName = this.readBraceContent();
         const envType = this.getEnvironmentType(envName);
 
+        if (this.lexer.target === 'markdown' && (envName === 'equation' || envName === 'equation*')) {
+            const env = new EnvironmentNode(envType, envName, '');
+            this.parseVerbatimContent(env);
+            return new MathNode(env.children.join(''), true);
+        }
         // verbatim takes no options: a [ right after \begin{verbatim} is content
         if (envName === 'verbatim') {
             const env = new EnvironmentNode(envType, envName, '');
@@ -485,6 +490,11 @@ export class Parser {
 
         // Parse content until next \item or end of environment
         this.nextToken();
+        // Markdown export writes \item{} to protect leading square brackets.
+        if (this.lexer.target === 'markdown' && this.curTokenIs(TokenType.LBRACE) && this.peekTokenIs(TokenType.RBRACE)) {
+            this.nextToken();
+            this.nextToken();
+        }
         const flow = newFlowState();
         while (!this.curTokenIs(TokenType.EOF) && !this.curTokenIs(TokenType.ITEM) && !this.curTokenIs(TokenType.END)) {
             const start = this.curToken;
@@ -526,14 +536,15 @@ export class Parser {
     }
 
     private parseMath(isDisplay: boolean): Node {
-        const endTokenType = isDisplay ? TokenType.MATH_DISPLAY : TokenType.MATH_INLINE;
+        const open = this.curToken.literal;
+        const close = open === '\\(' ? '\\)' : open === '\\[' ? '\\]' : open;
         let content = '';
 
         // Move past the opening delimiter
         this.nextToken();
 
         // Read until the closing delimiter (left as curToken for the caller)
-        while (!this.curTokenIs(TokenType.EOF) && !this.curTokenIs(endTokenType)) {
+        while (!this.curTokenIs(TokenType.EOF) && this.curToken.literal !== close) {
             if (this.curToken.spaceBefore && content !== '') {
                 content += ' ';
             }
@@ -541,7 +552,7 @@ export class Parser {
             this.nextToken();
         }
         if (this.curTokenIs(TokenType.EOF)) {
-            this.errors.push(`unterminated ${isDisplay ? 'display' : 'inline'} math: missing closing ${isDisplay ? '$$' : '$'}`);
+            this.errors.push(`unterminated ${isDisplay ? 'display' : 'inline'} math: missing closing ${close}`);
         }
 
         return new MathNode(content, isDisplay);
@@ -611,7 +622,7 @@ export class Parser {
                 }
             }
 
-            if (prev !== null && tok.position > prev.position + prev.literal.length) {
+            if (prev !== null && (this.lexer.target === 'markdown' ? tok.spaceBefore : tok.position > prev.position + prev.literal.length)) {
                 value += ' ';
                 text += ' ';
             }
@@ -625,7 +636,14 @@ export class Parser {
             // Check membership first: the optional-argument lookahead scans ahead
             const isNestedCommand = !inMath && NESTED_COMMANDS.has(tok.type) && (this.peekTokenIs(TokenType.LBRACE) ||
                 (tok.type !== TokenType.HREF && this.peekIsOptionalBeforeBrace()));
-            if (isNestedCommand) {
+            if (this.lexer.target === 'markdown' && (tok.type === TokenType.MATH_INLINE || tok.type === TokenType.MATH_DISPLAY)) {
+                if (text) children.push(new TextNode(text));
+                text = '';
+                const math = this.parseMath(tok.type === TokenType.MATH_DISPLAY);
+                children.push(math);
+                value += tok.literal + math.tokenLiteral() + this.curToken.literal;
+                mathEnd = null;
+            } else if (isNestedCommand) {
                 const node = (tok.type === TokenType.HREF ? this.parseHref(mathIsLiteral) : this.parseCommand(mathIsLiteral)) as CommandNode;
                 // \textit{ b } spaces itself from its siblings, as appendElement does at top level
                 if (this.braceLeadingSpace && (text !== '' || children.length > 0) && !text.endsWith(' ')) {

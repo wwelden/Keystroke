@@ -1,8 +1,15 @@
 import * as L from '../latex/Ast.js';
 import { TokenType as T } from '../latex/Token.js';
 import { compact, document, text } from './model.js';
-export function fromLatex(root) {
-    return document(parts(root.children));
+export function fromLatex(root, target) {
+    const body = root.children.find(node => node instanceof L.EnvironmentNode && node.environment === 'document');
+    const content = parts(body instanceof L.EnvironmentNode ? body.children : root.children);
+    return document(target === 'markdown' ? flattenEnvironments(content) : content);
+}
+// Keep block boundaries when dropping unrecognized environment wrappers.
+function flattenEnvironments(content) {
+    return content.flatMap(part => part.kind === 'unsupported'
+        ? document(flattenEnvironments(part.children)).children : [part]);
 }
 function parts(nodes) {
     const result = [];
@@ -23,7 +30,7 @@ function adapt(node) {
         return text(node.toString());
     const children = () => node.children.length ? parts(node.children) : compact([text(node.content)]);
     if (node instanceof L.SectionNode)
-        return { kind: 'heading', level: node.level, children: [text(node.title)] };
+        return { kind: 'heading', level: node.level, children: children() };
     if (node instanceof L.ParagraphNode)
         return { kind: 'paragraph', children: children() };
     if (node instanceof L.TableRowNode)

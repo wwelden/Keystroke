@@ -1,9 +1,9 @@
 import { type ParseOptions, type CompileOptions } from '../index.js';
 import { type RenderOptions as LatexOptions } from '../html/index.js';
 import { type RenderOptions as HtmlOptions } from '../latex/index.js';
-/** Supported routes. HTML to Markdown returns editable text. Markdown to HTML produces a fragment. */
+/** Supported routes. Conversion to Markdown returns editable text. Markdown to HTML produces a fragment. */
 export type ConvertOptions = {
-    from: 'html';
+    from: 'html' | 'latex';
     to: 'markdown';
     bodyOnly?: never;
 } | {
