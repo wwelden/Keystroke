@@ -3,7 +3,15 @@
 # Keystroke
 A markdown parser and compiler written in TypeScript
 
-**Live demo:** https://keystroke-xi.vercel.app — type Markdown and watch the rendered output, generated HTML, token stream, and AST update as you go.
+**Live demo:** https://keystroke-xi.vercel.app — convert between Markdown, HTML and LaTeX.
+
+The playground starts with Markdown → HTML. Use Tab and the arrow keys to
+choose input and output formats. Choosing the current output as input
+reverses the direction. Switching formats keeps the same draft, including
+unsaved edits. HTML renders in a sandboxed proof. Markdown and LaTeX
+appear as selectable source. On small screens, choose **Proof** to see the
+result. Markdown samples and syntax shortcuts appear for Markdown input.
+The warnings and **Under the hood** drawer below apply to Markdown → HTML.
 
 **[API reference](https://keystroke-xi.vercel.app/api/)** covers the types,
 options and examples for `keystroke`, `keystroke/html`, `keystroke/latex` and

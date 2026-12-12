@@ -86,6 +86,14 @@ $e^(i*pi) + 1 = 0$
     const editor = $('editor');
     const highlightEl = $('highlight');
     const preview = $('preview');
+    const inputFormat = $('input-format');
+    const outputFormat = $('output-format');
+    const sourceOutput = $('source-output');
+    const conversionError = $('conversion-error');
+    const formats = { markdown: 'Markdown', html: 'HTML', latex: 'LaTeX' };
+    let from = 'markdown';
+    let to = 'html';
+    const inspectingMarkdown = () => from === 'markdown' && to === 'html';
     const sample = $('sample');
     const stats = $('stats');
     const saveState = $('save-state');
@@ -168,7 +176,8 @@ $e^(i*pi) + 1 = 0$
 
     function renderHighlight() {
         // The trailing newline keeps the overlay as tall as the textarea when the text ends in one.
-        highlightEl.innerHTML = editor.value.split('\n').map(highlightLine).join('\n') + '\n';
+        if (from !== 'markdown') highlightEl.textContent = editor.value + '\n';
+        else highlightEl.innerHTML = editor.value.split('\n').map(highlightLine).join('\n') + '\n';
         highlightEl.scrollTop = editor.scrollTop;
     }
     editor.addEventListener('scroll', () => { highlightEl.scrollTop = editor.scrollTop; });
@@ -193,7 +202,7 @@ $e^(i*pi) + 1 = 0$
     // A rough page count for the proof label, at US Letter height (11in × 96px).
     function updatePageCount() {
         const doc = proofDoc();
-        if (!doc || preview.clientWidth === 0) return;
+        if (preview.hidden || !doc || preview.clientWidth === 0) return;
         const pages = Math.max(1, Math.ceil(doc.body.scrollHeight / 1056));
         setText(pageCount, `≈ ${pages} page${pages === 1 ? '' : 's'}`);
     }
@@ -515,9 +524,38 @@ $e^(i*pi) + 1 = 0$
         return `${stages} · Render ${duration(render)} · Total ${duration(total)}${hint}`;
     }
 
+    // Keep the original Markdown proof on its single-analysis path so the
+    // drawer and diagnostics can reuse the AST. Other routes use convert.
+    function updateConversion(input) {
+        const start = now();
+        const route = { from, to };
+        if (to === 'html') route.bodyOnly = true;
+        let result = '';
+        try {
+            result = Keystroke.convert(input, route);
+            setText(stats, 'Converted in ' + duration(now() - start));
+        } catch (err) {
+            conversionError.textContent = 'Conversion failed: ' + String(err);
+            conversionError.hidden = false;
+            setText(stats, 'Conversion failed');
+        }
+        proofHtml = to === 'html' ? result : '';
+        sourceOutput.textContent = to === 'html' ? '' : result;
+        writeProof();
+    }
+
     function update() {
         const md = editor.value;
         renderHighlight();
+        if (unsavedEdit && editingDraft) saveDraft();
+        unsavedEdit = saveFailed;
+        renderSaveState();
+        conversionError.hidden = true;
+        conversionError.textContent = '';
+        if (!inspectingMarkdown()) {
+            updateConversion(md);
+            return;
+        }
         const detailed = isOpen('hood');
         let parsed;
         const t0 = now();
@@ -542,12 +580,6 @@ $e^(i*pi) + 1 = 0$
         const finished = now();
         const ms = finished - t0;
         proofHtml = html;
-
-        // Save first, so a failure further down can never lose an edit.
-        if (unsavedEdit && editingDraft) saveDraft();
-        // An edit that couldn't be saved stays pending, so the next update tries again.
-        unsavedEdit = saveFailed;
-        renderSaveState();
 
         showDiagnostics(lastParse.diagnostics);
         writeProof();
@@ -705,6 +737,7 @@ $e^(i*pi) + 1 = 0$
     setOpen('cheat', false);
 
     function toggleHood() {
+        if (!inspectingMarkdown()) return;
         setOpen('cheat', false);
         setOpen('hood', !isOpen('hood'));
         if (isOpen('hood')) renderHood(editor.value, proofHtml);
@@ -754,7 +787,7 @@ $e^(i*pi) + 1 = 0$
             if (isOpen('cheat')) setOpen('cheat', false);
             else if (isOpen('hood') && document.activeElement !== editor) setOpen('hood', false);
         }
-        if ((e.metaKey || e.ctrlKey) && e.key === '.') {
+        if (inspectingMarkdown() && (e.metaKey || e.ctrlKey) && e.key === '.') {
             e.preventDefault();
             toggleHood();
         }
@@ -764,10 +797,46 @@ $e^(i*pi) + 1 = 0$
         if (isOpen('cheat') && !cheat.contains(e.target) && !cheatToggle.contains(e.target)) setOpen('cheat', false);
     });
 
+    // Changing the input to the current output reverses the route. Never
+    // replace the editor value or its pending save when changing formats.
+    const markdownPlaceholder = editor.placeholder;
+    function syncFormats() {
+        inputFormat.value = from;
+        outputFormat.value = to;
+        for (const option of outputFormat.options) option.disabled = option.value === from;
+        editor.setAttribute('aria-label', formats[from] + ' input');
+        editor.placeholder = from === 'markdown' ? markdownPlaceholder : 'Enter ' + formats[from];
+        sample.hidden = cheatToggle.hidden = from !== 'markdown';
+        hoodToggle.hidden = !inspectingMarkdown();
+        if (hoodToggle.hidden) {
+            setOpen('hood', false);
+            showDiagnostics([]);
+        }
+        if (cheatToggle.hidden) setOpen('cheat', false);
+        preview.hidden = to !== 'html';
+        sourceOutput.hidden = !preview.hidden;
+        sourceOutput.textContent = '';
+        setText(pageCount, '');
+        setText($('proof-label'), preview.hidden ? formats[to] + ' source' : 'Proof');
+    }
+
+    function changeFormat() {
+        const next = inputFormat.value;
+        if (next === to) to = from;
+        else if (outputFormat.value !== next) to = outputFormat.value;
+        from = next;
+        cancelAnimationFrame(pending);
+        syncFormats();
+        update();
+    }
+    inputFormat.addEventListener('change', changeFormat);
+    outputFormat.addEventListener('change', changeFormat);
+
     // ── Start ──────────────────────────────────────────────────────
     const saved = loadDraft();
     if (saved !== null) { showDraftOption(); draftSaved = true; }
     editor.value = saved ?? SAMPLES.tour;
+    syncFormats();
     applyTheme();
     applyMode();
     update();

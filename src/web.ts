@@ -1,8 +1,9 @@
 // Browser entry point for the Keystroke playground.
 // Bundled to public/js/keystroke.js via `bun run build:web`.
+import { convert } from './convert/index.js';
 import { analyze, compile, Lexer, outline, parse, Parser, render, tokenize } from './index.js';
 
-export { analyze, compile, outline, parse, render, tokenize };
+export { convert, analyze, compile, outline, parse, render, tokenize };
 
 // Only used while the drawer is open. The parser pulls tokens lazily, so
 // measure its actual requests, including lookahead, instead of timing a replay.
@@ -31,5 +32,5 @@ export function profileAnalysis(source: string, now: () => number) {
 }
 
 if (typeof window !== 'undefined') {
-    (window as any).Keystroke = { analyze, compile, outline, tokenize, parse, render, profileAnalysis };
+    (window as any).Keystroke = { convert, analyze, compile, outline, tokenize, parse, render, profileAnalysis };
 }
