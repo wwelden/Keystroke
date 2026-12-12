@@ -9,6 +9,9 @@ export declare class Lexer {
     private readonly lines;
     private lineIndex;
     constructor(input: string, origin?: SourcePosition);
+    /** Read a normalized source line without advancing token lookahead. */
+    lineText(line: number): string;
+    static inline(input: string, origin: SourcePosition): Lexer;
     /** Opaque read position, so a parser can look ahead and rewind with restoreState. */
     saveState(): [number, number, string, boolean];
     restoreState([position, readPosition, ch, atLineStart]: [number, number, string, boolean]): void;

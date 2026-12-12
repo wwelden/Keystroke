@@ -61,6 +61,22 @@ export class ParagraphNode extends MarkdownNode {
 	}
 }
 
+export type TableAlignment = 'left' | 'right' | 'center' | null;
+
+export class TableNode extends MarkdownNode {
+	constructor() { super(TokenType.TABLE, ''); }
+}
+
+export class TableRowNode extends MarkdownNode {
+	constructor(public header: boolean) { super(TokenType.TABLE_ROW, ''); }
+}
+
+export class TableCellNode extends MarkdownNode {
+	constructor(public header: boolean, public alignment: TableAlignment) {
+		super(TokenType.TABLE_CELL, '');
+	}
+}
+
 export class ListNode extends MarkdownNode {
 	constructor(
 		token: Token,

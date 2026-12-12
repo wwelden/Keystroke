@@ -30,6 +30,22 @@ A markdown parser and compiler written in TypeScript
 - **Math**: `$x^2 + y~1$` with superscript and subscript
 - **Horizontal Rules**: `---`
 
+### Pipe tables
+
+```md
+Item | Quantity | Price
+:--- | :------: | ----:
+**Tea** | 2 | $4
+Coffee \| decaf | 1 | $3
+```
+
+Outer pipes are optional. The delimiter row must match the header width.
+Colons select left, center or right alignment. Cells support inline Markdown.
+Escape a literal pipe with a backslash or put it in a code span. Body rows
+need a pipe. Extra cells are ignored and missing cells are padded with empty
+cells. To limit expansion, a table ends before a row that would bring its
+total padding above 10,000 cells.
+
 ## Installing
 
 Keystroke is not on npm yet. Install a tagged release straight from GitHub:

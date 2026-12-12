@@ -34,6 +34,20 @@ export class Lexer {
         this.ch = '';
         this.readChar(); // Initialize the first character
     }
+    /** Read a normalized source line without advancing token lookahead. */
+    lineText(line) {
+        const index = line - this.origin.line;
+        const start = this.lines[index]?.normalized;
+        if (start === undefined)
+            return '';
+        const next = this.lines[index + 1];
+        return this.input.slice(start, next ? next.normalized - 1 : this.input.length);
+    }
+    static inline(input, origin) {
+        const lexer = new Lexer(input, origin);
+        lexer.atLineStart = false;
+        return lexer;
+    }
     /** Opaque read position, so a parser can look ahead and rewind with restoreState. */
     saveState() {
         return [this.position, this.readPosition, this.ch, this.atLineStart];

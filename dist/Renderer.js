@@ -6,6 +6,21 @@ function escapeHtml(text) {
 export class Renderer {
     render(node) {
         switch (node.type) {
+            case TokenType.TABLE: {
+                const [header, ...rows] = node.children;
+                if (!header)
+                    return '<table></table>\n';
+                const body = rows.length ? `<tbody>\n${rows.map(row => this.render(row)).join('')}</tbody>\n` : '';
+                return `<table>\n<thead>\n${this.render(header)}</thead>\n${body}</table>\n`;
+            }
+            case TokenType.TABLE_ROW:
+                return `<tr>${this.renderChildren(node)}</tr>\n`;
+            case TokenType.TABLE_CELL: {
+                const cell = node;
+                const tag = cell.header ? 'th' : 'td';
+                const align = cell.alignment ? ` align="${cell.alignment}"` : '';
+                return `<${tag}${align}>${this.renderChildren(cell)}</${tag}>`;
+            }
             case TokenType.HEADER1:
                 return `<h1>${this.renderChildren(node).trim()}</h1>\n`;
             case TokenType.PARAGRAPH:
