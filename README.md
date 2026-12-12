@@ -166,7 +166,9 @@ each heading. Both options default to off.
 
 `outline(ast)` returns a flat array of `{ level, label, target }` in document
 order. The target is the ID without the leading `#`. Labels come from inline
-text, including link labels and image descriptions. IDs use lowercase NFC
+text, including link labels and image descriptions. Inline HTML tags are
+omitted and the HTML lexer's supported entities are decoded. Code, link
+labels and image descriptions retain their literal text. IDs use lowercase NFC
 Unicode, with punctuation and whitespace replaced by hyphens. Empty IDs
 become `section`. Collisions get suffixes starting at `-2`. Footnote IDs are
 reserved. The same rules apply on every render of the document.

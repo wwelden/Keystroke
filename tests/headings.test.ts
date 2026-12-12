@@ -43,3 +43,22 @@ test('footnote targets are reserved and delegated headings retain their IDs', ()
     expect(html).toContain('<h1 id="fn-1-2">');
     expect(html.match(/id="fn-1"/g)).toHaveLength(1);
 });
+
+test('outline and permalinks use rendered HTML text and decode entities once', () => {
+    const ast = parse('# Tom &amp; Jerry\n# <em>Hello</em>\n# Hello\n# <span title="a > b">**Caf&#233;**</span> &lt;x&gt;');
+    expect(outline(ast)).toEqual([
+        { level: 1, label: 'Tom & Jerry', target: 'tom-jerry' },
+        { level: 1, label: 'Hello', target: 'hello' },
+        { level: 1, label: 'Hello', target: 'hello-2' },
+        { level: 1, label: 'Café <x>', target: 'café-x' },
+    ]);
+    const html = render(ast, { headingAnchors: true });
+    expect(html).toContain('aria-label="Permalink to Tom &amp; Jerry"');
+    expect(html).toContain('<h1 id="hello"><em>Hello</em>');
+    expect(html).toContain('aria-label="Permalink to Café &lt;x&gt;"');
+});
+
+test('code, link labels and image descriptions keep literal HTML text', () => {
+    const ast = parse('# <b>Text</b> `<em>&amp;</em>` [A &amp; B](url) ![<tag>](pic)');
+    expect(outline(ast)[0].label).toBe('Text <em>&amp;</em> A &amp; B <tag>');
+});

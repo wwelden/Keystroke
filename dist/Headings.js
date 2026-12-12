@@ -1,19 +1,42 @@
+import { Lexer as HtmlLexer } from './html/Lexer.js';
+import { TokenType as HtmlToken } from './html/Token.js';
 import { DocumentNode, HeaderNode } from './Ast.js';
 import { TokenType } from './Token.js';
-function visibleText(node) {
+// Markdown can split a single HTML tag or entity across multiple tokens.
+// Assemble the whole label before lexing, protecting literal contexts.
+function labelSource(node, literal = false) {
     switch (node.type) {
         case TokenType.SPACE:
         case TokenType.TAB: return ' ';
-        case TokenType.TEXT: return node.value;
-        case TokenType.IMAGE: return node.alt;
+        case TokenType.TEXT: return literal ? escapeLiteral(node.value) : node.value;
+        case TokenType.IMAGE: return escapeLiteral(node.alt);
         case TokenType.FOOTNOTE_REFERENCE: return String(node.number);
         case TokenType.SUBSCRIPT:
         case TokenType.SUPERSCRIPT: return node.text;
         case TokenType.LINK:
             if (!node.children.length)
-                return node.text;
+                return escapeLiteral(node.text);
+            break;
     }
-    return node.children.map(visibleText).join('');
+    const escaped = literal || node.type === TokenType.INLINE_CODE || node.type === TokenType.LINK;
+    return node.children.map(child => labelSource(child, escaped)).join('');
+}
+function escapeLiteral(text) {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function visibleText(node) {
+    const source = labelSource(node);
+    if (!/[<&]/.test(source))
+        return source;
+    const lexer = new HtmlLexer(source);
+    let text = '';
+    for (let token = lexer.nextToken(); token.type !== HtmlToken.EOF; token = lexer.nextToken()) {
+        if (token.type === HtmlToken.TEXT)
+            text += token.literal;
+        if (token.type === HtmlToken.BR)
+            text += ' ';
+    }
+    return text;
 }
 /** Allocate IDs before filtering so every outline uses the same targets. */
 export function indexHeadings(root) {
