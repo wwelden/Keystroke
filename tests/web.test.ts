@@ -366,6 +366,50 @@ describe('playground source highlighting (#137)', () => {
 // The drawer's syntax tree (astLines in public/js/app.js): one line per node
 // shown, and the count in the pane heading is the number of those lines.
 describe('playground syntax tree (#138)', () => {
+    test('empty input and edits rebuild disclosures from the cached parse', () => {
+        const page = loadPlayground({ draft: 'start' });
+        page.type('');
+        page.parser.failOn = '';
+        page.toggleHood();
+        expect(page.ast.textContent).toBe('DOCUMENT document\n');
+        expect(page.ast.innerHTML).not.toContain('<button');
+        page.type('**new**');
+        expect(page.ast.innerHTML.match(/aria-expanded="true"/g)).toHaveLength(2);
+        expect(page.ast.innerHTML).toContain('aria-label="BOLD **, 1 child"');
+        expect(page.ast.textContent).toContain('TEXT new');
+    });
+
+    test('reopening a parent preserves collapsed children and leaves siblings visible', () => {
+        const page = loadPlayground({ draft: '**nested** after' });
+        page.toggleHood();
+        const rows = [0, 1, 2, 1].map((depth, i) => ({
+            dataset: { depth: String(depth) },
+            hidden: false,
+            expanded: i < 2 ? 'true' : null,
+            getAttribute() { return this.expanded; },
+            setAttribute(name: string, value: string) {
+                expect(name).toBe('aria-expanded');
+                this.expanded = value;
+            },
+        }));
+        rows.forEach((row, i) => Object.assign(row, { nextElementSibling: rows[i + 1] }));
+        const toggle = (i: number) => page.ast.dispatch('click', { target: { closest: () => rows[i] } });
+        toggle(1);
+        expect(rows.map(row => row.hidden)).toEqual([false, false, true, false]);
+        toggle(0);
+        expect(rows.map(row => row.hidden)).toEqual([false, true, true, true]);
+        toggle(0);
+        expect(rows.map(row => row.hidden)).toEqual([false, false, true, false]);
+        expect(page.ast.htmlWrites).toBe(1);
+    });
+
+    test('deep lists keep branch controls at each depth', () => {
+        const page = loadPlayground({ draft: Array.from({ length: 100 }, (_, i) => ' '.repeat(i) + '- item').join('\n') });
+        page.toggleHood();
+        expect(page.ast.innerHTML).toContain('data-depth="201"');
+        expect(page.ast.innerHTML.match(/<button /g)).toHaveLength(201);
+    });
+
     const FENCE = '```\na\nb\nc\n```';
 
     test('a three-line fence is one line of the tree and one node in the count', () => {
@@ -420,8 +464,8 @@ describe('playground syntax tree (#138)', () => {
         const page = loadPlayground({ draft: '```\n<img src=x onerror=alert(1)>\n<b>&amp;</b>\n```' });
         page.toggleHood();
 
-        expect(page.ast.innerHTML).toBe(
-            '<b>DOCUMENT</b> document\n  <b>CODE_BLOCK</b> &lt;img src=x onerror=alert(1)&gt; &lt;b&gt;&amp;amp;&lt;/b&gt;\n');
+        expect(page.ast.innerHTML).toContain('<b>CODE_BLOCK</b> &lt;img src=x onerror=alert(1)&gt; &lt;b&gt;&amp;amp;&lt;/b&gt;');
+        expect(page.ast.innerHTML).not.toContain('<img');
         expect(page.el('ast-count').textContent).toBe('2');
     });
 
