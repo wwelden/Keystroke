@@ -242,6 +242,38 @@ describe('CLI', () => {
         ['bun src/bin.ts', 'bun', path.join(REPO_ROOT, 'src', 'bin.ts')],
         ['node dist/bin.js (the published bin)', 'node', path.join(REPO_ROOT, 'dist', 'bin.js')],
     ])('%s', (_label, runtime, script) => {
+        it.each(['', '# Café 東京 🌍\n', '**hello**', 'é'.repeat(40000)])(
+            'writes exactly the compiled HTML for stdin case %#', input => {
+                const result = spawnSync(runtime, [script, '-'], { cwd: tmpDir, input, encoding: 'utf8' });
+                expect(result.status).toBe(0);
+                expect(result.stderr).toBe('');
+                expect(result.stdout).toBe(compile(input));
+                expect(fs.readdirSync(tmpDir)).toEqual([]);
+            }
+        );
+
+        it('writes a file to stdout without a status message or output directory', () => {
+            const input = '# Notes 📖';
+            fs.writeFileSync(path.join(tmpDir, 'notes.md'), input);
+            const result = spawnSync(runtime, [script, 'notes.md', '-'], { cwd: tmpDir, encoding: 'utf8' });
+            expect(result.status).toBe(0);
+            expect(result.stderr).toBe('');
+            expect(result.stdout).toBe(compile(input));
+            expect(fs.readdirSync(tmpDir)).toEqual(['notes.md']);
+        });
+
+        it.each([
+            ['-', 'site', 'Usage:'],
+            ['--unknown', '-', 'Usage:'],
+            ['missing.md', '-', 'missing.md'],
+        ])('reports errors only on stderr for %s %s', (input, output, message) => {
+            const result = spawnSync(runtime, [script, input, output], { cwd: tmpDir, encoding: 'utf8' });
+            expect(result.status).toBe(1);
+            expect(result.stdout).toBe('');
+            expect(result.stderr).toContain(message);
+            expect(fs.readdirSync(tmpDir)).toEqual([]);
+        });
+
         it('compiles the path given relative to the cwd into <cwd>/output', () => {
             fs.writeFileSync(path.join(tmpDir, 'notes.md'), '# From the bin\n');
 
