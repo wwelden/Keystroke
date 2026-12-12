@@ -1,5 +1,5 @@
 import { TokenType } from "./Token.js";
-import { trimSpace } from "./strings.js";
+import { parseInteger, trimSpace } from "./strings.js";
 import { renderFlow } from "./flow.js";
 // Base class for all HTML nodes
 export class HTMLNode {
@@ -243,12 +243,6 @@ const ENUMERATE_LEVELS = [
 ];
 // How many enumerate environments the list being rendered is inside of
 let enumerateDepth = 0;
-// An integer attribute as a browser reads it: optional whitespace, an optional
-// sign and digits, ignoring what follows ("5", " -2", "+3", "5abc", "3.5")
-function parseInteger(value) {
-    const match = /^[ \t\n\f\r]*([+-]?[0-9]+)/.exec(value ?? "");
-    return match ? Number(match[1]) : undefined;
-}
 // What to put before each child of an <ol> so LaTeX numbers its items as HTML
 // does: an item shows its own `value`, else one more than the item before it
 // (one less in a `reversed` list), and the first shows the list's `start`

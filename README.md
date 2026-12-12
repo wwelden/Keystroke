@@ -374,6 +374,9 @@ latexToHtmlBodyOnly('\\textbf{bold}');      // '<strong>bold</strong>'
 
 See [`src/html/README.md`](src/html/README.md) for the HTML to LaTeX options.
 
+See the [shared document model](docs/document-model.md) for a mapping of
+Markdown, HTML and LaTeX constructs and the limits of conversion.
+
 ## Command line
 
 ```bash
