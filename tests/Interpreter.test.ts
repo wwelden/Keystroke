@@ -12,6 +12,18 @@ describe('Markdown Interpreter', () => {
     }
 
     it.each([
+        ['$5 and $6', '$5 and $6'],
+        ['$5.99 $6.00', '$5.99 $6.00'],
+        ['Price $5, formula $x$', 'Price $5, formula <span class="math">x</span>'],
+        ['$x^2$', '<span class="math">x<sup>2</sup></span>'],
+        ['$1+2+3=6$', '<span class="math">1+2+3=6</span>'],
+        ['$x $', '<span class="math">x</span>'],
+        ['$x$2', '<span class="math">x</span>2'],
+    ])('distinguishes prices and inline math in %j', (input, expected) => {
+        expect(processMarkdown(input)).toBe(expected);
+    });
+
+    it.each([
         ['[a](b "title")', '<a href="b" title="title">a</a>'],
         ["[a](b 'title')", '<a href="b" title="title">a</a>'],
         ['[a](b "use ) & more")', '<a href="b" title="use ) &amp; more">a</a>'],

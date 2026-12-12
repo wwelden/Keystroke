@@ -31,6 +31,37 @@ A markdown parser and compiler written in TypeScript
 - **Math**: `$x^2 + y~1$` with superscript and subscript
 - **Horizontal Rules**: `---`
 
+### Display math
+
+Place `$$` on separate opening and closing lines. Each delimiter accepts up to
+three leading spaces and optional trailing spaces or tabs.
+
+```md
+$$
+f(x) = \frac{x^2}{2}
+  + y
+$$
+```
+
+The `DisplayMathNode` stores the equation in `value`, including blank lines
+and the final newline before the closing delimiter. Line endings normalize
+to LF. The renderer escapes the equation inside `<div class="math-display">`.
+An unmatched delimiter stays literal. A fenced code block interrupts the
+search for a closing delimiter.
+
+To typeset the equation in a page that already loads KaTeX, run this after
+inserting the rendered HTML into the page. Keystroke itself ships no typesetter.
+
+```js
+for (const block of document.querySelectorAll('.math-display')) {
+  katex.render(block.textContent, block, { displayMode: true, throwOnError: false });
+}
+```
+
+Inline math still uses single dollars. A number followed by whitespace and a
+later dollar sign starting a new amount or expression stays literal, as in
+`$5 and $6` or `Price $5, formula $x$`.
+
 ### Reference links and images
 
 ```md

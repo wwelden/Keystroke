@@ -26,7 +26,7 @@ import {
     ItalicNode,
     StrikethroughNode,
     InlineCodeNode,
-    CodeBlockNode,
+    CodeBlockNode, DisplayMathNode,
     NewlineNode,
     DocumentNode, FootnoteReferenceNode,
     SpaceNode,
@@ -345,6 +345,16 @@ export class Parser {
      * `closer`, the end of the line or EOF. Rewinds the lexer.
      */
     private hasClosingMath(closer: TokenType): boolean {
+        // A price followed by prose and another opener is not a math span.
+        // Preserve numeric expressions and legacy whitespace before closers.
+        const start = this.currentToken.range?.start;
+        if (start && /^\d/.test(this.peekToken.literal)) {
+            const line = this.lexer.lineText(start.line);
+            const rest = line.slice(this.lexer.lineIndexOf(start) + 1);
+            const next = rest.indexOf('$');
+            if (next > 0 && /^\d+(?:[.,]\d+)*[.,;:!?]?\s/.test(rest) &&
+                /\s/.test(rest[next - 1]) && /\S/.test(rest[next + 1] ?? '')) return false;
+        }
         return this.hasClosing(TokenType.MATH, closer);
     }
 
@@ -800,6 +810,10 @@ export class Parser {
                     break;
                 case TokenType.NEWLINE:
                     node = new NewlineNode(this.currentToken);
+                    break;
+                case TokenType.DISPLAY_MATH:
+                    documentNode.children.length = lineStart;
+                    node = new DisplayMathNode(first);
                     break;
                 case TokenType.CODE_BLOCK:
                     node = this.parseCodeBlock();

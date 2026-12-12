@@ -134,6 +134,8 @@ export class Renderer {
                 return " ";
             case TokenType.TAB:
                 return "&emsp;";
+            case TokenType.DISPLAY_MATH:
+                return `<div class="math-display">${escapeHtml(node.value)}</div>\n`;
             case TokenType.MATH:
                 if (node instanceof MathNode && node.text && node.text.trim()) {
                     return `<span class="math">${node.text}</span>`;

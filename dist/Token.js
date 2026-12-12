@@ -30,6 +30,7 @@ export var TokenType;
     // HIGHLIGHT = 'HIGHLIGHT',
     // COLOR = 'COLOR',
     TokenType["MATH"] = "MATH";
+    TokenType["DISPLAY_MATH"] = "DISPLAY_MATH";
     // Code
     TokenType["INLINE_CODE"] = "INLINE_CODE";
     TokenType["CODE_BLOCK"] = "CODE_BLOCK";
