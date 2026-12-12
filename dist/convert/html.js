@@ -1,4 +1,5 @@
 import * as H from '../html/Ast.js';
+import { parseInteger } from '../html/strings.js';
 import { TokenType as T } from '../html/Token.js';
 import { compact, document, text } from './model.js';
 export function fromHtml(root) {
@@ -20,9 +21,9 @@ function adapt(node) {
     if (node instanceof H.LinkNode)
         return { kind: 'link', url: node.url, title: node.attributes.title, children: children() };
     if (node instanceof H.ListNode) {
-        const start = Number(node.attributes.start);
+        const start = parseInteger(node.attributes.start) ?? 1;
         return { kind: 'list', ordered: node.ordered, children: children(),
-            start: node.ordered && node.attributes.start?.trim() && Number.isSafeInteger(start) ? start : 1 };
+            start: node.ordered && Number.isSafeInteger(start) ? start : 1 };
     }
     if (node instanceof H.PreNode)
         return { kind: 'codeBlock', value: literal(node), language: node.language || undefined };

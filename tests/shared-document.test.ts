@@ -107,3 +107,11 @@ test('unsupported environments retain their name and readable content', () => {
         ] },
     ]);
 });
+
+test.each([
+    ['3.5', 3], ['5abc', 5], ['1e2', 1], ['9e2', 9], [' +4 ', 4], ['-2x', -2],
+    ['0', 0], ['0x10', 0], ['', 1], ['abc5', 1], ['9007199254740992', 1],
+] as const)('reads HTML list start %j as a leading signed decimal integer', (attribute, start) => {
+    const source = `<ol start="${attribute}"><li>item</li></ol>`;
+    expect(html(source).children[0]).toMatchObject({ kind: 'list', ordered: true, start });
+});
