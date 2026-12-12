@@ -4,7 +4,24 @@ function escapeHtml(text) {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 export class Renderer {
+    constructor(options = {}) {
+        this.options = options;
+    }
     render(node) {
+        return this.renderNode(node);
+    }
+    renderNode(node, inLinkLabel = false) {
+        // The runtime discriminator selects the callback for this node class.
+        const override = this.options.renderers?.[node.type];
+        if (!override)
+            return this.renderDefault(node, inLinkLabel);
+        return override({
+            node,
+            renderChildren: () => this.renderChildren(node),
+            renderDefault: () => this.renderDefault(node, inLinkLabel),
+        });
+    }
+    renderDefault(node, inLinkLabel) {
         switch (node.type) {
             case TokenType.TABLE: {
                 const [header, ...rows] = node.children;
@@ -49,7 +66,7 @@ export class Renderer {
             case TokenType.HORIZONTAL_RULE:
                 return `<hr>\n`;
             case TokenType.TEXT:
-                return node.value || "";
+                return inLinkLabel ? escapeHtml(node.value) : node.value || "";
             case TokenType.EOF:
                 return "";
             case TokenType.ILLEGAL:
@@ -75,9 +92,7 @@ export class Renderer {
             }
             case TokenType.LINK: {
                 const link = node;
-                const label = node.children.length
-                    ? node.children.map(child => child.type === TokenType.TEXT ? escapeHtml(child.value) : this.render(child)).join('')
-                    : escapeHtml(link.text);
+                const label = this.renderChildren(link);
                 const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(link.url.replace(/[\x00-\x20]/g, ''));
                 if (scheme && !/^(https?|mailto)$/i.test(scheme[1]))
                     return label;
@@ -156,6 +171,13 @@ export class Renderer {
         }
     }
     renderChildren(node) {
+        // Plain links store their label as text. Linked images also carry
+        // child nodes, whose surrounding text must stay HTML-escaped.
+        if (node.type === TokenType.LINK) {
+            if (!node.children.length)
+                return escapeHtml(node.text);
+            return node.children.map(child => this.renderNode(child, true)).join('');
+        }
         // Don't join with spaces - let the actual Space nodes handle spacing
         const children = node.children;
         let html = "";

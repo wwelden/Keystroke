@@ -5,13 +5,13 @@
 // CLI lives in `cli.ts`; tests/library.test.ts enforces this.
 import { Lexer, type ParseOptions } from './Lexer.js';
 import { type Diagnostic, Parser } from './Parser.js';
-import { Renderer } from './Renderer.js';
+import { Renderer, type RenderOptions } from './Renderer.js';
 import { DocumentNode, MarkdownNode } from './Ast.js';
 import { Token, TokenType } from './Token.js';
 
 export { Lexer, type ParseOptions } from './Lexer.js';
 export { type Diagnostic, Parser } from './Parser.js';
-export { Renderer } from './Renderer.js';
+export { Renderer, type RenderOptions, type RendererOverrides, type RenderContext } from './Renderer.js';
 export { Token, TokenType } from './Token.js';
 export type { SourcePosition, SourceRange } from './Token.js';
 export * from './Ast.js';
@@ -38,15 +38,19 @@ export function parse(markdown: string, options?: ParseOptions): DocumentNode {
 }
 
 /** Renders a Markdown AST (or any node within one) to an HTML string. */
-export function render(ast: MarkdownNode): string {
-    return new Renderer().render(ast);
+export function render(ast: MarkdownNode): string;
+export function render(ast: MarkdownNode, options?: RenderOptions): string;
+export function render(ast: MarkdownNode, options?: RenderOptions): string {
+    return new Renderer(options).render(ast);
 }
 
-/** Compiles Markdown to HTML. Equivalent to `render(parse(markdown, options))`. */
+export type CompileOptions = ParseOptions & RenderOptions;
+
+/** Compiles Markdown to HTML. Equivalent to `render(parse(markdown, options), options)`. */
 export function compile(markdown: string): string;
-export function compile(markdown: string, options?: ParseOptions): string;
-export function compile(markdown: string, options?: ParseOptions): string {
-    return render(parse(markdown, options));
+export function compile(markdown: string, options?: CompileOptions): string;
+export function compile(markdown: string, options?: CompileOptions): string {
+    return render(parse(markdown, options), options);
 }
 
 /**
