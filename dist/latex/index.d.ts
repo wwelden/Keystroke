@@ -1,3 +1,4 @@
+/** @module keystroke/latex */
 import { RenderOptions } from './Renderer.js';
 import { DocumentNode } from './Ast.js';
 export { Lexer } from './Lexer.js';

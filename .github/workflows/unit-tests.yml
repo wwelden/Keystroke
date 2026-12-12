@@ -53,6 +53,9 @@ jobs:
             exit 1
           fi
 
+      - name: Build API docs and validate internal references
+        run: bun run build:docs
+
       - name: Check CommonMark compatibility
         run: bun run commonmark
 

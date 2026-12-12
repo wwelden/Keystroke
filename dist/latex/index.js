@@ -1,3 +1,4 @@
+/** @module keystroke/latex */
 // Public API of the LaTeX -> HTML converter.
 // Ported from the Go package keystroke/latek (latex_to_html.go).
 import { Lexer } from './Lexer.js';

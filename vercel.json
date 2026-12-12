@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "bun install",
-  "buildCommand": "bun run build:web",
+  "buildCommand": "bun run build:web && bun run build:docs",
   "outputDirectory": "public"
 }
