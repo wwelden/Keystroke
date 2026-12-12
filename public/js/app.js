@@ -179,11 +179,8 @@ $e^(i*pi) + 1 = 0$
     editor.addEventListener('scroll', () => { highlightEl.scrollTop = editor.scrollTop; });
 
     // ── Proof ──────────────────────────────────────────────────────
-    // SECURITY: the compiler passes raw HTML through, so the proof frame must never
-    // get `allow-scripts`. Without it, nothing in the frame can run; allow-same-origin
-    // only lets this page update the frame's body in place, which keeps the proof's
-    // scroll position and fonts while typing. With both flags, user HTML would run
-    // with full access to this page.
+    // Keep scripts disabled even if escaping regresses. The parent needs
+    // allow-same-origin to update the proof in place and preserve scrolling.
     let proofReady = false;
     let proofHtml = '';
 

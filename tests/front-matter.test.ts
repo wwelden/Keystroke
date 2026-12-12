@@ -4,7 +4,7 @@ const options = { frontMatter: true };
 
 test('metadata is opt-in and raw, with the block excluded from the rendered body', () => {
     const source = '---\n{"title":"Hello"}\n---\n# Body';
-    expect(compile(source)).toBe('<hr>\n{"title":"Hello"}<br>\n<hr>\n<h1>Body</h1>\n');
+    expect(compile(source)).toBe('<hr>\n{&quot;title&quot;:&quot;Hello&quot;}<br>\n<hr>\n<h1>Body</h1>\n');
     expect(parse(source).frontMatter).toBeUndefined();
     const ast = parse(source, options);
     expect(JSON.parse(ast.frontMatter!.raw)).toEqual({ title: 'Hello' });

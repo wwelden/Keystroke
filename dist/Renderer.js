@@ -2,7 +2,7 @@ import { indexHeadings } from './Headings.js';
 import { MathNode, SuperscriptNode, SubscriptNode } from './Ast.js';
 import { TokenType } from './Token.js';
 function escapeHtml(text) {
-    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 export class Renderer {
     constructor(options = {}) {
@@ -18,18 +18,18 @@ class RenderSession {
         this.options = options;
         this.headings = headings;
     }
-    renderNode(node, inLinkLabel = false) {
+    renderNode(node) {
         // The runtime discriminator selects the callback for this node class.
         const override = this.options.renderers?.[node.type];
         if (!override)
-            return this.renderDefault(node, inLinkLabel);
+            return this.renderDefault(node);
         return override({
             node,
             renderChildren: () => this.renderChildren(node),
-            renderDefault: () => this.renderDefault(node, inLinkLabel),
+            renderDefault: () => this.renderDefault(node),
         });
     }
-    renderDefault(node, inLinkLabel) {
+    renderDefault(node) {
         switch (node.type) {
             case TokenType.TABLE: {
                 const [header, ...rows] = node.children;
@@ -47,7 +47,7 @@ class RenderSession {
                 return `<${tag}${align}>${this.renderChildren(cell)}</${tag}>`;
             }
             case TokenType.PARAGRAPH:
-                return `${node.value || ""}`;
+                return escapeHtml(node.value || "");
             case TokenType.UNORDERED_LIST:
                 return `<ul>${this.renderChildren(node)}</ul>\n`;
             case TokenType.LIST_ITEM:
@@ -72,14 +72,14 @@ class RenderSession {
             case TokenType.HORIZONTAL_RULE:
                 return `<hr>\n`;
             case TokenType.TEXT:
-                return inLinkLabel ? escapeHtml(node.value) : node.value || "";
+                return escapeHtml(node.value || "");
             case TokenType.EOF:
                 return "";
             case TokenType.ILLEGAL:
                 return "";
             case TokenType.INLINE_CODE:
                 // Like fenced code, inline code is shown literally.
-                return `<code>${escapeHtml(this.renderChildren(node))}</code>`;
+                return `<code>${this.renderChildren(node)}</code>`;
             case TokenType.CODE_BLOCK: {
                 // Code is shown verbatim: escaped, never parsed as markdown.
                 const block = node;
@@ -165,28 +165,25 @@ class RenderSession {
                 return `<div class="math-display">${escapeHtml(node.value)}</div>\n`;
             case TokenType.MATH:
                 if (node instanceof MathNode && node.text && node.text.trim()) {
-                    return `<span class="math">${node.text}</span>`;
+                    return `<span class="math">${escapeHtml(node.text)}</span>`;
                 }
                 return `<span class="math">${this.renderChildren(node).trim()}</span>`;
             case TokenType.SUPERSCRIPT: {
                 const text = node instanceof SuperscriptNode ? node.text : '';
-                return `<sup>${text || this.renderChildren(node)}</sup>`;
+                return `<sup>${escapeHtml(text) || this.renderChildren(node)}</sup>`;
             }
             case TokenType.SUBSCRIPT: {
                 const text = node instanceof SubscriptNode ? node.text : '';
-                return `<sub>${text || this.renderChildren(node)}</sub>`;
+                return `<sub>${escapeHtml(text) || this.renderChildren(node)}</sub>`;
             }
             default:
-                return `<span>${node.value || ""}</span>\n`;
+                return `<span>${escapeHtml(node.value || "")}</span>\n`;
         }
     }
     renderChildren(node) {
-        // Plain links store their label as text. Linked images also carry
-        // child nodes, whose surrounding text must stay HTML-escaped.
-        if (node.type === TokenType.LINK) {
-            if (!node.children.length)
-                return escapeHtml(node.text);
-            return node.children.map(child => this.renderNode(child, true)).join('');
+        // Plain links store their label directly. Linked images have children.
+        if (node.type === TokenType.LINK && !node.children.length) {
+            return escapeHtml(node.text);
         }
         // Don't join with spaces - let the actual Space nodes handle spacing
         const children = node.children;

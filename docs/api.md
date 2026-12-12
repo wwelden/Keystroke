@@ -53,7 +53,7 @@ const fragment = latexToHtml('\\textbf{Notes}', { bodyOnly: true });
 
 ## Input trust
 
-Keystroke does not sanitize content. Raw HTML and renderer callback results
-can reach the output unchanged. Sanitize HTML from untrusted sources before
+The Markdown renderer escapes prose and math. Custom renderer callbacks
+return trusted HTML. The converters are not sanitizers. Sanitize HTML from untrusted sources before
 inserting it into a page. Use trusted renderer callbacks, CSS and LaTeX
 options. Treat generated LaTeX as source code and only compile trusted input.

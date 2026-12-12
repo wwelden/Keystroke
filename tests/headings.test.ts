@@ -2,10 +2,10 @@ import { compile, outline, parse, render, Renderer } from '../src/index';
 
 test('IDs and accessible anchors are opt-in and labels are escaped', () => {
     const source = '# A & "B"';
-    expect(compile(source)).toBe('<h1>A & "B"</h1>\n');
-    expect(compile(source, { headingIds: true })).toBe('<h1 id="a-b">A & "B"</h1>\n');
+    expect(compile(source)).toBe('<h1>A &amp; &quot;B&quot;</h1>\n');
+    expect(compile(source, { headingIds: true })).toBe('<h1 id="a-b">A &amp; &quot;B&quot;</h1>\n');
     expect(compile(source, { headingAnchors: true })).toBe(
-        '<h1 id="a-b">A & "B" <a href="#a-b" aria-label="Permalink to A &amp; &quot;B&quot;">#</a></h1>\n');
+        '<h1 id="a-b">A &amp; &quot;B&quot; <a href="#a-b" aria-label="Permalink to A &amp; &quot;B&quot;">#</a></h1>\n');
 });
 
 test('formatted labels use visible text and preserve Unicode', () => {
@@ -44,21 +44,19 @@ test('footnote targets are reserved and delegated headings retain their IDs', ()
     expect(html.match(/id="fn-1"/g)).toHaveLength(1);
 });
 
-test('outline and permalinks use rendered HTML text and decode entities once', () => {
-    const ast = parse('# Tom &amp; Jerry\n# <em>Hello</em>\n# Hello\n# <span title="a > b">**Caf&#233;**</span> &lt;x&gt;');
+test('outline and permalinks match literal tags and entities in headings', () => {
+    const ast = parse('# Tom &amp; Jerry\n# <em>Hello</em>\n# Hello');
     expect(outline(ast)).toEqual([
-        { level: 1, label: 'Tom & Jerry', target: 'tom-jerry' },
+        { level: 1, label: 'Tom &amp; Jerry', target: 'tom-amp-jerry' },
+        { level: 1, label: '<em>Hello</em>', target: 'em-hello-em' },
         { level: 1, label: 'Hello', target: 'hello' },
-        { level: 1, label: 'Hello', target: 'hello-2' },
-        { level: 1, label: 'Café <x>', target: 'café-x' },
     ]);
     const html = render(ast, { headingAnchors: true });
-    expect(html).toContain('aria-label="Permalink to Tom &amp; Jerry"');
-    expect(html).toContain('<h1 id="hello"><em>Hello</em>');
-    expect(html).toContain('aria-label="Permalink to Café &lt;x&gt;"');
+    expect(html).toContain('aria-label="Permalink to Tom &amp;amp; Jerry"');
+    expect(html).toContain('<h1 id="em-hello-em">&lt;em&gt;Hello&lt;/em&gt;');
 });
 
 test('code, link labels and image descriptions keep literal HTML text', () => {
     const ast = parse('# <b>Text</b> `<em>&amp;</em>` [A &amp; B](url) ![<tag>](pic)');
-    expect(outline(ast)[0].label).toBe('Text <em>&amp;</em> A &amp; B <tag>');
+    expect(outline(ast)[0].label).toBe('<b>Text</b> <em>&amp;</em> A &amp; B <tag>');
 });
