@@ -32,5 +32,5 @@ export function profileAnalysis(source: string, now: () => number) {
 }
 
 if (typeof window !== 'undefined') {
-    (window as any).Keystroke = { convert, analyze, compile, outline, tokenize, parse, render, profileAnalysis };
+    (window as Window & { Keystroke?: unknown }).Keystroke = { convert, analyze, compile, outline, tokenize, parse, render, profileAnalysis };
 }

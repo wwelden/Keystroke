@@ -1,2 +1,3 @@
 # Build output, committed so GitHub installs work without a build step.
 dist/** linguist-generated=true
+eslint/agents.mjs -text
