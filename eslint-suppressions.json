@@ -1,0 +1,17 @@
+{
+  "src/convert/toLatex.ts": {
+    "agents/no-prototype-lookup": {
+      "count": 1
+    }
+  },
+  "src/html/Lexer.ts": {
+    "agents/no-prototype-lookup": {
+      "count": 1
+    }
+  },
+  "tests/playground.ts": {
+    "agents/no-prototype-lookup": {
+      "count": 2
+    }
+  }
+}
