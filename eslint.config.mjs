@@ -29,11 +29,4 @@ export default [
       ],
     },
   },
-  {
-    // Legacy ratchet: files that already broke these rules when the agent config landed.
-    // Files may only be removed from this list, never added. New files are always checked.
-    name: "keystroke/legacy/no-prototype-lookup",
-    files: ["src/convert/toLatex.ts", "src/html/Lexer.ts", "tests/playground.ts"],
-    rules: { "agents/no-prototype-lookup": "off" },
-  },
 ];
